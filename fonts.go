@@ -2,15 +2,18 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -205,7 +208,7 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 	for _, name := range names {
 		expanded := []string{name}
 		if strings.EqualFold(name, fontscan.Monospace) || strings.EqualFold(name, "ui-monospace") {
-			expanded = monospaceFamilies
+			expanded = append(systemMonospace(), monospaceFamilies...)
 		}
 		for _, name := range expanded {
 			faces := lookup(name)
@@ -235,6 +238,19 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 		return nil, fmt.Errorf("no fonts found for %q", familyList)
 	}
 	return fs, nil
+}
+
+// systemMonospace returns the names of the family fontconfig picks for
+// monospace, which is the one browsers use on Linux, or nothing without
+// fontconfig.
+func systemMonospace() []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) //nolint:mnd
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "fc-match", "--format=%{family}", "monospace").Output()
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.TrimSpace(string(out)), ",")
 }
 
 // familyAliases indexes the system fonts by all of their family names. A
