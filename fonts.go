@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	gtfont "github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/fontscan"
@@ -180,6 +182,19 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 		fp := &system[i]
 		byFamily[fp.Family] = append(byFamily[fp.Family], fp)
 	}
+	// The index has one family name per font, so the others are only
+	// looked for when a name isn't in it.
+	var aliases map[string][]*fontscan.Footprint
+	lookup := func(name string) []*fontscan.Footprint {
+		key := gtfont.NormalizeFamily(name)
+		if faces := byFamily[key]; len(faces) > 0 {
+			return faces
+		}
+		if aliases == nil {
+			aliases = familyAliases(system)
+		}
+		return aliases[key]
+	}
 
 	fs := &fontSet{
 		size:  float64(size),
@@ -193,7 +208,7 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 			expanded = monospaceFamilies
 		}
 		for _, name := range expanded {
-			faces := byFamily[gtfont.NormalizeFamily(name)]
+			faces := lookup(name)
 			if len(faces) == 0 {
 				continue
 			}
@@ -206,7 +221,11 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 			fs.families = append(fs.families, f)
 		}
 	}
-	fs.fallback, fs.listed = fallbackFonts(system, fallback)
+	listed := make([][]*fontscan.Footprint, len(fallback))
+	for i, name := range fallback {
+		listed[i] = lookup(name)
+	}
+	fs.fallback, fs.listed = fallbackFonts(system, listed)
 	for s := range fs.runes {
 		fs.runes[s] = map[rune]*glyphFace{}
 	}
@@ -216,6 +235,91 @@ func newFontSet(familyList string, size int) (*fontSet, error) {
 		return nil, fmt.Errorf("no fonts found for %q", familyList)
 	}
 	return fs, nil
+}
+
+// familyAliases indexes the system fonts by all of their family names. A
+// font can have several: one per language, and a typographic family name
+// besides its legacy one, like "JetBrainsMono Nerd Font" and
+// "JetBrainsMono NF".
+func familyAliases(system []fontscan.Footprint) map[string][]*fontscan.Footprint {
+	names := map[fontscan.Location][]string{}
+	aliases := map[string][]*fontscan.Footprint{}
+	for i := range system {
+		fp := &system[i]
+		loc := fontscan.Location{File: fp.Location.File, Index: fp.Location.Index}
+		families, ok := names[loc]
+		if !ok {
+			families = familyNames(loc.File, int(loc.Index))
+			names[loc] = families
+		}
+		for _, f := range families {
+			key := gtfont.NormalizeFamily(f)
+			aliases[key] = append(aliases[key], fp)
+		}
+	}
+	return aliases
+}
+
+// familyNames returns the family names in the name table of the font at
+// index in a font file or collection.
+func familyNames(path string, index int) []string {
+	const (
+		familyID           = 1
+		typographicID      = 16
+		wwsFamilyID        = 21
+		unicodePlatform    = 0
+		macPlatform        = 1
+		microsoftPlatform  = 3
+		nameHeaderSize     = 6
+		nameRecordSize     = 12
+		maxNameTableLength = 1 << 20
+	)
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close() //nolint:errcheck
+	tables, err := fontTables(f, index)
+	if err != nil {
+		return nil
+	}
+	t, ok := tables["name"]
+	if !ok || t.length < nameHeaderSize || t.length > maxNameTableLength {
+		return nil
+	}
+	b, err := readBytes(f, t.offset, int(t.length))
+	if err != nil {
+		return nil
+	}
+	count, storage := be16(b[2:]), be16(b[4:])
+	var names []string
+	for i := range count {
+		rec := nameHeaderSize + nameRecordSize*i
+		if rec+nameRecordSize > len(b) {
+			break
+		}
+		platform, id := be16(b[rec:]), be16(b[rec+6:])
+		start := storage + be16(b[rec+10:])
+		end := start + be16(b[rec+8:])
+		if id != familyID && id != typographicID && id != wwsFamilyID || end > len(b) {
+			continue
+		}
+		s := b[start:end]
+		switch platform {
+		case unicodePlatform, microsoftPlatform:
+			u := make([]uint16, len(s)/2) //nolint:mnd
+			for j := range u {
+				u[j] = uint16(be16(s[2*j:])) //nolint:gosec
+			}
+			names = append(names, string(utf16.Decode(u)))
+		case macPlatform:
+			// Only ASCII is the same in Mac Roman.
+			if !slices.ContainsFunc(s, func(c byte) bool { return c >= utf8.RuneSelf }) {
+				names = append(names, string(s))
+			}
+		}
+	}
+	return names
 }
 
 // aspectDistance tells how far a face is from the style asked for, lower
@@ -255,14 +359,20 @@ func aspectDistance(a gtfont.Aspect, style fontStyle) float64 {
 }
 
 // fallbackFonts orders the system fonts to search for runes the chosen fonts
-// lack: the given families first, then regular faces, then the rest. It also
-// returns how many fonts are of the given families.
-func fallbackFonts(system []fontscan.Footprint, families []string) ([]*fontscan.Footprint, int) {
-	rank := func(fp *fontscan.Footprint) int {
-		for i, f := range families {
-			if fp.Family == gtfont.NormalizeFamily(f) {
-				return i
+// lack: the fonts of the given families first, then regular faces, then the
+// rest. It also returns how many fonts are of the given families.
+func fallbackFonts(system []fontscan.Footprint, families [][]*fontscan.Footprint) ([]*fontscan.Footprint, int) {
+	ranks := map[*fontscan.Footprint]int{}
+	for i, faces := range families {
+		for _, fp := range faces {
+			if _, ok := ranks[fp]; !ok {
+				ranks[fp] = i
 			}
+		}
+	}
+	rank := func(fp *fontscan.Footprint) int {
+		if i, ok := ranks[fp]; ok {
+			return i
 		}
 		if fp.Aspect.Weight == gtfont.WeightNormal && fp.Aspect.Style == gtfont.StyleNormal {
 			return len(families)

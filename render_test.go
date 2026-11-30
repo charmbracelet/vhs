@@ -6,12 +6,17 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"io"
+	"log"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/vt"
+	gtfont "github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/fontscan"
 )
 
 func newTestRenderer(tb testing.TB, opts Options) *Renderer {
@@ -149,6 +154,36 @@ func TestFrameColors(t *testing.T) {
 			t.Errorf("cell %d: expected %v, got %v", tt.col, want, got)
 		}
 	}
+}
+
+func TestFontFamilyAliases(t *testing.T) {
+	// Fonts are found by any of their family names, not only the one the
+	// index of the system fonts has.
+	system, err := fontscan.SystemFonts(log.New(io.Discard, "", 0), fontCacheDir())
+	if err != nil {
+		t.Skipf("no fonts: %v", err)
+	}
+	for _, fp := range system {
+		if !fp.Runes.Contains('W') || fp.Aspect.Style != gtfont.StyleNormal || fp.Aspect.Weight != gtfont.WeightNormal {
+			continue
+		}
+		for _, name := range familyNames(fp.Location.File, int(fp.Location.Index)) {
+			if gtfont.NormalizeFamily(name) == fp.Family {
+				continue
+			}
+			fs, err := newFontSet(name, defaultFontSize)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = fs.Close() })
+			got := fs.face('W', styleRegular).file.(*os.File).Name() //nolint:forcetypeassert
+			if got != fp.Location.File {
+				t.Fatalf("expected %q to be %s, got %s", name, fp.Location.File, got)
+			}
+			return
+		}
+	}
+	t.Skip("no font with more than one family name")
 }
 
 func TestFrameBoxDrawingFillsCell(t *testing.T) {
