@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -24,6 +25,9 @@ type Terminal struct {
 	pty xpty.Pty
 	emu *vt.SafeEmulator
 	cmd *exec.Cmd
+
+	// lastOutput is when the shell last wrote, in Unix nanoseconds.
+	lastOutput atomic.Int64
 
 	mu sync.Mutex
 
@@ -63,10 +67,48 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 
 	// Shell output to the emulator, and emulator replies and input to the
 	// shell.
-	go io.Copy(emu, pty) //nolint:errcheck
+	go t.readOutput()
 	go io.Copy(pty, emu) //nolint:errcheck
 
 	return t, nil
+}
+
+// readOutput feeds the shell's output to the emulator until the shell exits.
+func (t *Terminal) readOutput() {
+	buf := make([]byte, 32*1024) //nolint:mnd
+	for {
+		n, err := t.pty.Read(buf)
+		if n > 0 {
+			if _, err := t.emu.Write(buf[:n]); err != nil {
+				return
+			}
+			t.lastOutput.Store(time.Now().UnixNano())
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// WaitReady waits until the shell has written something, its prompt, and
+// then been quiet for the given time, so that what runs next doesn't depend
+// on how fast it started. It gives up after timeout.
+func (t *Terminal) WaitReady(ctx context.Context, quiet, timeout time.Duration) {
+	deadline := time.After(timeout)
+	tick := time.NewTicker(WaitTick)
+	defer tick.Stop()
+	for {
+		if last := t.lastOutput.Load(); last != 0 && time.Since(time.Unix(0, last)) >= quiet {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-deadline:
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // SetTheme sets the default and ANSI colors of the terminal.

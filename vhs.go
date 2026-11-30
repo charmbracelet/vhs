@@ -70,6 +70,11 @@ const (
 	// once the settings are known.
 	initialColumns = 80
 	initialRows    = 24
+
+	// Before running the tape, the shell is given time to show its prompt:
+	// it is ready once it has been quiet for shellQuietTime.
+	shellQuietTime    = 100 * time.Millisecond
+	shellStartTimeout = 5 * time.Second
 )
 
 var defaultWaitPattern = regexp.MustCompile(">$")
@@ -139,6 +144,7 @@ func (vhs *VHS) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	term.WaitReady(ctx, shellQuietTime, shellStartTimeout)
 
 	vhs.term = term
 	vhs.close = term.Close
