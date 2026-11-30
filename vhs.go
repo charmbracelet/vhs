@@ -358,6 +358,9 @@ func (vhs *VHS) Render(ctx context.Context) error {
 	// Generate the video(s) with the frames.
 	var cmds []*exec.Cmd //nolint:prealloc
 	cmds = append(cmds, MakeGIF(ctx, vhs.Options.Video)...)
+	// The GIF palette is made next to the frames, which can be kept: it
+	// isn't one of them.
+	defer func() { _ = os.Remove(paletteFile(vhs.Options.Video)) }()
 	cmds = append(cmds, MakeMP4(ctx, vhs.Options.Video))
 	cmds = append(cmds, MakeWebM(ctx, vhs.Options.Video))
 	cmds = append(cmds, MakeScreenshots(ctx, vhs.Options.Screenshot)...)
