@@ -109,3 +109,42 @@ func TestTerminalMissingShell(t *testing.T) {
 		t.Fatalf("expected an empty terminal, got %q", got)
 	}
 }
+
+func TestTerminalQueries(t *testing.T) {
+	term := newTerminal(80, 24)
+	t.Cleanup(func() { _ = term.Close() })
+	term.SetTheme(DefaultTheme)
+	term.SetCellSize(10, 20)
+
+	tests := []struct{ name, query, want string }{
+		{"operating status", "\x1b[5n", "\x1b[0n"},
+		{"size in cells", "\x1b[18t", "\x1b[8;24;80t"},
+		{"size in pixels", "\x1b[14t", "\x1b[4;480;800t"},
+		{"cell size", "\x1b[16t", "\x1b[6;20;10t"},
+		{"palette color", "\x1b]4;1;?\x1b\\", "\x1b]4;1;rgb:d7d7/4e4e/6f6f\x1b\\"},
+		{"set palette color", "\x1b]4;1;#010203\x1b\\\x1b]4;1;?\x07", "\x1b]4;1;rgb:0101/0202/0303\x1b\\"},
+		{"reset palette color", "\x1b]104;1\x1b\\\x1b]4;1;?\x07", "\x1b]4;1;rgb:d7d7/4e4e/6f6f\x1b\\"},
+		{"SGR", "\x1bP$qm\x1b\\", "\x1bP1$r0m\x1b\\"},
+		{"scroll region", "\x1bP$qr\x1b\\", "\x1bP1$r1;24r\x1b\\"},
+		{"set scroll region", "\x1b[2;5r\x1bP$qr\x1b\\", "\x1bP1$r2;5r\x1b\\"},
+		{"cursor style", "\x1b[4 q\x1bP$q q\x1b\\", "\x1bP1$r4 q\x1b\\"},
+		{"unknown setting", "\x1bP$qx\x1b\\", "\x1bP0$r\x1b\\"},
+	}
+	for _, tt := range tests {
+		replies := make(chan string, 1)
+		go func() {
+			buf := make([]byte, 64)
+			n, _ := term.emu.Read(buf)
+			replies <- string(buf[:n])
+		}()
+		write(t, term, tt.query)
+		select {
+		case got := <-replies:
+			if got != tt.want {
+				t.Errorf("%s: expected %q, got %q", tt.name, tt.want, got)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("%s: no reply to %q", tt.name, tt.query)
+		}
+	}
+}

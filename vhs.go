@@ -204,6 +204,7 @@ func (vhs *VHS) Setup() error {
 	if err := vhs.term.Resize(cols, rows); err != nil {
 		return err
 	}
+	vhs.term.SetCellSize(cellW, cellH)
 	vhs.renderer = renderer
 
 	_ = os.RemoveAll(vhs.Options.Video.Input)
