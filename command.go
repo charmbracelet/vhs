@@ -193,6 +193,9 @@ func ExecuteWait(c parser.Command, v *VHS) error {
 func ExecuteCtrl(c parser.Command, v *VHS) error {
 	if k, ok := ctrlKey(c.Args); ok {
 		v.term.SendKey(k)
+		// Give the shell time to handle the key (e.g. Ctrl+C flushes the tty's
+		// input queue) before the next command sends more input.
+		time.Sleep(v.Options.TypingSpeed)
 	}
 	return nil
 }
