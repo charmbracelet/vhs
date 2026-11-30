@@ -35,6 +35,7 @@ type Renderer struct {
 	// drawn lines.
 	cellW, cellH      int
 	glyphX, baseline  int
+	charTop           int
 	strikeY, lineW    int
 	width, height     int
 	origin            image.Point
@@ -108,6 +109,7 @@ func NewRenderer(opts *Options) (*Renderer, error) {
 	if r.cellH != charH {
 		top = int(math.Round(float64(r.cellH-charH) / 2)) //nolint:mnd
 	}
+	r.charTop = top
 	r.baseline = top + int(math.Round(ascent))
 	xHeight := m.XHeight.Round()
 	if xHeight <= 0 {
@@ -160,6 +162,8 @@ type cellDraw struct {
 	ul      color.RGBA
 	style   fontStyle
 	conceal bool
+	// link is set for the cells of a hyperlink, which are underlined.
+	link bool
 }
 
 // cursorState is what the cursor layer depends on.
@@ -225,6 +229,7 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 				fg:      resolve(st.Fg, fg0, bold),
 				bg:      resolve(st.Bg, bg0, false),
 				conceal: st.Attrs&uv.AttrConceal != 0,
+				link:    c.Link.URL != "",
 			}
 			if st.Attrs&uv.AttrReverse != 0 {
 				d.fg, d.bg = d.bg, d.fg
@@ -248,6 +253,9 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 			writeInt(x)
 			writeInt(c.Width)
 			_, _ = h.Write([]byte{st.Attrs, st.Underline})
+			if d.link {
+				_, _ = h.Write([]byte{1})
+			}
 			writeColor(d.fg)
 			writeColor(d.bg)
 			writeColor(d.ul)
@@ -326,11 +334,20 @@ func (r *Renderer) drawCell(dst *image.RGBA, d cellDraw) {
 	}
 
 	width := rect.Dx()
-	if c.Style.Underline != uv.UnderlineNone {
+	switch {
+	case d.link:
+		// xterm.js draws hyperlinks with a dashed underline, whatever the
+		// underline style.
+		r.drawUnderline(dst, px, py, width, uv.UnderlineDashed, d.ul)
+	case c.Style.Underline != uv.UnderlineNone:
 		r.drawUnderline(dst, px, py, width, c.Style.Underline, d.ul)
 	}
 	if c.Style.Attrs&uv.AttrStrikethrough != 0 {
 		fill(dst, image.Rect(px, py+r.strikeY, px+width, py+r.strikeY+r.lineW), d.fg)
+	}
+	// Overlines are stored as rapid blink, see Terminal.registerHandlers.
+	if c.Style.Attrs&uv.AttrRapidBlink != 0 {
+		fill(dst, image.Rect(px, py+r.charTop, px+width, py+r.charTop+r.lineW), d.fg)
 	}
 }
 
@@ -531,10 +548,11 @@ func (r *Renderer) drawUnderline(dst *image.RGBA, px, py, width int, style uv.Un
 			fill(dst, image.Rect(px+i, uy, px+min(i+lw, width), uy+lw), c)
 		}
 	case uv.UnderlineDashed:
-		dash := max(2, r.cellW/3) //nolint:mnd
-		for i := 0; i < width; i += 2 * dash {
-			fill(dst, image.Rect(px+i, uy, px+min(i+dash, width), uy+lw), c)
-		}
+		// Like xterm.js: a dash over 60% of the cell, a gap over 30%, and a
+		// dash over the rest.
+		on, off := width*6/10, width*3/10 //nolint:mnd
+		fill(dst, image.Rect(px, uy, px+on, uy+lw), c)
+		fill(dst, image.Rect(px+on+off, uy, px+width, uy+lw), c)
 	default:
 		fill(dst, image.Rect(px, uy, px+width, uy+lw), c)
 	}

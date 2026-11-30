@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
 	gtfont "github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/fontscan"
 )
@@ -34,7 +33,7 @@ func newScreen(tb testing.TB, cols, rows int) (*Terminal, *Renderer) {
 	tb.Helper()
 	opts := DefaultVHSOptions()
 	r := newTestRenderer(tb, opts)
-	term := &Terminal{emu: vt.NewSafeEmulator(cols, rows), lastInput: time.Now()}
+	term := newTerminal(cols, rows)
 	term.SetTheme(opts.Theme)
 	w, h := r.CellSize()
 	r.SetSize(cols*w, rows*h, cols, rows)
@@ -180,6 +179,35 @@ func TestFrameCombiningMarks(t *testing.T) {
 			if got := text.RGBAAt(x, y); got != toRGBA(bg) {
 				t.Fatalf("expected the acute over the q, not in the cell before it, found %v at %d,%d", got, x, y)
 			}
+		}
+	}
+}
+
+func TestFrameOverlineAndLinks(t *testing.T) {
+	term, r := newScreen(t, 5, 1)
+	// 0: overline, 1: overline off, 2: color 53 isn't an overline.
+	write(t, term, "\x1b[53m \x1b[55m \x1b[38;5;53m \x1b[0m")
+	// 3: a hyperlink, 4: after it.
+	write(t, term, "\x1b]8;;https://charm.land\x1b\\ \x1b]8;;\x1b\\ ")
+	text, _ := render(t, term, r, time.Now())
+	w, _ := r.CellSize()
+	fg, bg, _, _ := DefaultTheme.colors()
+	underline := min(r.cellH-r.lineW, r.baseline+r.lineW)
+
+	tests := []struct {
+		name string
+		x, y int
+		want color.Color
+	}{
+		{"overline", w / 2, r.charTop, fg},
+		{"overline off", w + w/2, r.charTop, bg},
+		{"color 53", 2*w + w/2, r.charTop, bg},
+		{"link underline", 3 * w, underline, fg},
+		{"after the link", 4 * w, underline, bg},
+	}
+	for _, tt := range tests {
+		if got, want := text.RGBAAt(tt.x, tt.y), toRGBA(tt.want); got != want {
+			t.Errorf("%s: expected %v, got %v", tt.name, want, got)
 		}
 	}
 }

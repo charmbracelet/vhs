@@ -16,6 +16,7 @@ import (
 	"time"
 
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/vt"
 	"github.com/charmbracelet/x/xpty"
 )
@@ -86,6 +87,7 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 // newTerminal returns a terminal emulator of the given size without a shell.
 func newTerminal(cols, rows int) *Terminal {
 	t := &Terminal{emu: vt.NewSafeEmulator(cols, rows), lastInput: time.Now()}
+	t.registerHandlers()
 	return t
 }
 
@@ -128,6 +130,40 @@ func (t *Terminal) WaitReady(ctx context.Context, quiet, timeout time.Duration) 
 		case <-tick.C:
 		}
 	}
+}
+
+// registerHandlers adds what the emulator lacks compared to xterm.js, which
+// VHS used to record with: overlines.
+func (t *Terminal) registerHandlers() {
+	emu := t.emu.Emulator
+
+	// ponytail: the cells have no room for an overline attribute, so SGR 53
+	// and 55 are stored as rapid blink (SGR 6 and 25), which is drawn as an
+	// overline. Programs that ask for rapid blink get an overline, and SGR 25
+	// also clears it. Drop this when the cells get an overline attribute.
+	emu.RegisterCsiHandler('m', func(params ansi.Params) bool {
+		for i := 0; i < len(params); i++ {
+			switch v := params[i].Param(0); {
+			case params[i].HasMore():
+				// Sub-parameters, as in 38:2::r:g:b.
+				for i < len(params) && params[i].HasMore() {
+					i++
+				}
+			case v == 38 || v == 48 || v == 58: //nolint:mnd
+				// 38;5;n and 38;2;r;g;b.
+				if mode, _, _ := params.Param(i+1, 0); mode == 5 { //nolint:mnd
+					i += 2
+				} else if mode == 2 {
+					i += 4
+				}
+			case v == 53: //nolint:mnd
+				params[i] = 6
+			case v == 55: //nolint:mnd
+				params[i] = 25
+			}
+		}
+		return false
+	})
 }
 
 // SetTheme sets the default and ANSI colors of the terminal.
