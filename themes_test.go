@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"image/color"
 	"reflect"
 	"sort"
 	"testing"
@@ -80,5 +81,33 @@ func TestFindTheme(t *testing.T) {
 				t.Fatal("unexpected error:", err)
 			}
 		})
+	}
+}
+
+func TestThemeDefaultsLikeXterm(t *testing.T) {
+	// Colors a JSON theme leaves out are xterm.js' defaults.
+	theme, err := getJSONTheme(`{"green": "#00ff00"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	palette := theme.palette()
+	for i, want := range map[int]color.RGBA{
+		1: {0xcc, 0, 0, 0xff},
+		2: {0, 0xff, 0, 0xff},
+		9: {0xef, 0x29, 0x29, 0xff},
+	} {
+		if got := toRGBA(palette[i]); got != want {
+			t.Errorf("color %d: expected %v, got %v", i, want, got)
+		}
+	}
+	fg, bg, cursor, accent := theme.colors()
+	white, black := color.RGBA{0xff, 0xff, 0xff, 0xff}, color.RGBA{0, 0, 0, 0xff}
+	for name, c := range map[string]struct{ got, want color.RGBA }{
+		"foreground": {toRGBA(fg), white}, "background": {toRGBA(bg), black},
+		"cursor": {toRGBA(cursor), white}, "cursor accent": {toRGBA(accent), black},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: expected %v, got %v", name, c.want, c.got)
+		}
 	}
 }

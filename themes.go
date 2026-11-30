@@ -17,8 +17,6 @@ import (
 	"sort"
 	"strings"
 
-	xansi "github.com/charmbracelet/x/ansi"
-
 	"github.com/charmbracelet/glamour/ansi"
 
 	_ "embed"
@@ -73,8 +71,14 @@ func themeColor(s string, def color.Color) color.Color {
 	return c
 }
 
-// palette returns the 16 ANSI colors of the theme, using the standard
-// colors for any the theme leaves out.
+// xtermColors are the ANSI colors xterm.js uses for those a theme leaves out.
+var xtermColors = [16]string{
+	"#2e3436", "#cc0000", "#4e9a06", "#c4a000", "#3465a4", "#75507b", "#06989a", "#d3d7cf",
+	"#555753", "#ef2929", "#8ae234", "#fce94f", "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec",
+}
+
+// palette returns the 16 ANSI colors of the theme, using xterm.js' colors
+// for any the theme leaves out.
 func (t Theme) palette() [16]color.Color {
 	var p [16]color.Color
 	for i, s := range []string{
@@ -82,7 +86,7 @@ func (t Theme) palette() [16]color.Color {
 		t.BrightBlack, t.BrightRed, t.BrightGreen, t.BrightYellow,
 		t.BrightBlue, t.BrightMagenta, t.BrightCyan, t.BrightWhite,
 	} {
-		p[i] = themeColor(s, xansi.IndexedColor(i))
+		p[i] = themeColor(s, themeColor(xtermColors[i], nil))
 	}
 	return p
 }
@@ -90,9 +94,8 @@ func (t Theme) palette() [16]color.Color {
 // colors returns the theme's foreground, background, cursor, and cursor
 // accent colors, defaulting like xterm.js does.
 func (t Theme) colors() (fg, bg, cursor, accent color.Color) {
-	fg = themeColor(t.Foreground, color.White)
-	bg = themeColor(t.Background, color.Black)
-	return fg, bg, themeColor(t.Cursor, fg), themeColor(t.CursorAccent, bg)
+	return themeColor(t.Foreground, color.White), themeColor(t.Background, color.Black),
+		themeColor(t.Cursor, color.White), themeColor(t.CursorAccent, color.Black)
 }
 
 // DefaultTheme is the default theme to use for recording demos and
