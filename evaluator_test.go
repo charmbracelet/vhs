@@ -154,3 +154,28 @@ func TestEvaluateCancelWhileTyping(t *testing.T) {
 		t.Fatalf("expected to stop when cancelled, took %v", took)
 	}
 }
+
+func TestEvaluateScreenshotBeforeHide(t *testing.T) {
+	requireE2E(t)
+	dir := t.TempDir()
+	shot := filepath.Join(dir, "shot.png")
+	frames := filepath.Join(dir, "frames") + "/"
+	tape := fmt.Sprintf("Output %q\nOutput %q\nSet Width 320\nSet Height 200\nType hi\nScreenshot %q\nHide\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(frames), filepath.ToSlash(shot))
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+	if _, err := os.Stat(shot); err != nil {
+		t.Fatalf("expected the screenshot to be taken: %v", err)
+	}
+	// The frames are kept, without the GIF palette made next to them.
+	entries, err := os.ReadDir(frames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), "frame-") {
+			t.Errorf("expected only frames, found %s", e.Name())
+		}
+	}
+}

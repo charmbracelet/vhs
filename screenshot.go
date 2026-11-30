@@ -15,6 +15,9 @@ type ScreenshotOptions struct {
 	// nextScreenshotPath holds the path of new screenshot.
 	nextScreenshotPath string
 
+	// taken is closed once the next screenshot is taken.
+	taken chan struct{}
+
 	// screenshots represents a map holding screenshot path as key and frame as value.
 	screenshots map[string]int
 
@@ -42,12 +45,17 @@ func (opts *ScreenshotOptions) makeScreenshot(frame int) {
 
 	opts.frameCapture = false
 	opts.nextScreenshotPath = ""
+	if opts.taken != nil {
+		close(opts.taken)
+		opts.taken = nil
+	}
 }
 
 // captureNextFrame prepares capture of next frame by given path.
 func (opts *ScreenshotOptions) enableFrameCapture(path string) {
 	opts.frameCapture = true
 	opts.nextScreenshotPath = path
+	opts.taken = make(chan struct{})
 }
 
 // MakeScreenshots generates screenshots by given ScreenshotOptions.

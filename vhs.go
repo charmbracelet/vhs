@@ -608,10 +608,19 @@ func (vhs *VHS) PauseRecording() {
 	vhs.recording = false
 }
 
-// ScreenshotNextFrame indicates to VHS that screenshot of next frame must be taken.
+// ScreenshotNextFrame indicates to VHS that screenshot of next frame must be
+// taken. While frames are recorded, it waits until it is, so that a Hide or
+// the end of the tape right after doesn't lose it.
 func (vhs *VHS) ScreenshotNextFrame(path string) {
 	vhs.mutex.Lock()
-	defer vhs.mutex.Unlock()
-
 	vhs.Options.Screenshot.enableFrameCapture(path)
+	taken, recording := vhs.Options.Screenshot.taken, vhs.recording
+	vhs.mutex.Unlock()
+
+	if recording && vhs.stopped != nil {
+		select {
+		case <-taken:
+		case <-vhs.stopped:
+		}
+	}
 }
