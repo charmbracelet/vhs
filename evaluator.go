@@ -125,6 +125,9 @@ func Evaluate(ctx context.Context, tape string, out io.Writer, opts ...Evaluator
 		for err := range ch {
 			log.Print(err.Error())
 		}
+		// No command uses the terminal anymore: let go of it while ffmpeg
+		// runs.
+		v.term = nil
 	}
 
 	// Log errors from the recording process.

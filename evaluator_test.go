@@ -112,3 +112,23 @@ func TestEvaluateGIF(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluateCancelWhileTyping(t *testing.T) {
+	// Cancelling, as Ctrl+C or an SSH client leaving does, stops the tape
+	// while a command is still using the terminal.
+	requireE2E(t)
+	dir := t.TempDir()
+	tape := fmt.Sprintf("Output %q\nOutput %q\nSet TypingSpeed 10ms\nType %q\nSleep 10s\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(filepath.Join(dir, "output.txt")),
+		strings.Repeat("x", 300))
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(time.Second, cancel)
+	start := time.Now()
+	errs := Evaluate(ctx, tape, io.Discard)
+	if len(errs) != 1 || !errors.Is(errs[0], context.Canceled) {
+		t.Fatalf("expected cancellation error, got %v", errs)
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("expected to stop when cancelled, took %v", took)
+	}
+}

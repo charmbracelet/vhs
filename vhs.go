@@ -34,6 +34,8 @@ type VHS struct {
 	widthExplicit  bool
 	heightExplicit bool
 	outputFile     *os.File
+	// stopped is closed when the recording stops.
+	stopped chan struct{}
 }
 
 // Options is the set of options for the setup.
@@ -384,6 +386,7 @@ func writeFrame(dir string, n int, text, cursor *encodedLayer) error {
 func (vhs *VHS) Record(ctx context.Context) <-chan error {
 	ch := make(chan error)
 	interval := time.Second / time.Duration(vhs.Options.Video.Framerate)
+	vhs.stopped = make(chan struct{})
 
 	go func() {
 		var wg sync.WaitGroup
@@ -410,13 +413,16 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 		for {
 			select {
 			case <-ctx.Done():
+				close(vhs.stopped)
 				wg.Wait()
+				// The commands may still be using the terminal: it is closed,
+				// but only let go of once they are done.
 				_ = vhs.terminate()
 
-				// Making the video only needs the frames: let go of the
-				// terminal and what drew it while ffmpeg runs.
+				// Making the video only needs the frames: let go of what drew
+				// them while ffmpeg runs.
 				_ = vhs.renderer.Close()
-				vhs.renderer, vhs.term = nil, nil
+				vhs.renderer = nil
 
 				// Save total # of frames for offset calculation
 				vhs.totalFrames = counter
@@ -429,7 +435,10 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				// record last attempt
 				start = time.Now()
 
-				if !vhs.recording {
+				vhs.mutex.Lock()
+				recording, capture := vhs.recording, vhs.Options.Screenshot.frameCapture
+				vhs.mutex.Unlock()
+				if !recording {
 					continue
 				}
 
@@ -450,14 +459,27 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				})
 
 				// Capture current frame and disable frame capturing
-				if vhs.Options.Screenshot.frameCapture {
+				if capture {
+					vhs.mutex.Lock()
 					vhs.Options.Screenshot.makeScreenshot(counter)
+					vhs.mutex.Unlock()
 				}
 			}
 		}
 	}()
 
 	return ch
+}
+
+// sleep waits for d, or until the recording stops. It reports whether the
+// tape goes on.
+func (vhs *VHS) sleep(d time.Duration) bool {
+	select {
+	case <-time.After(d):
+		return true
+	case <-vhs.stopped:
+		return false
+	}
 }
 
 // ResumeRecording indicates to VHS that the recording should be resumed.

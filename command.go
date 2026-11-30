@@ -95,7 +95,9 @@ func ExecuteKey(k uv.KeyPressEvent) CommandFunc {
 		}
 		for range repeat {
 			v.term.SendKey(k)
-			time.Sleep(typingSpeed)
+			if !v.sleep(typingSpeed) {
+				break
+			}
 		}
 
 		return nil
@@ -126,7 +128,9 @@ func ExecuteScroll(direction int) CommandFunc {
 
 		for range repeat {
 			v.term.Scroll(direction)
-			time.Sleep(typingSpeed)
+			if !v.sleep(typingSpeed) {
+				break
+			}
 		}
 
 		return nil
@@ -182,6 +186,8 @@ func ExecuteWait(c parser.Command, v *VHS) error {
 		select {
 		case <-checkT.C:
 			continue
+		case <-v.stopped:
+			return nil
 		case <-timeoutT.C:
 			return fmt.Errorf("timeout waiting for %q to match %s; last value was: %s", c.Args, rx.String(), last)
 		}
@@ -195,7 +201,7 @@ func ExecuteCtrl(c parser.Command, v *VHS) error {
 		v.term.SendKey(k)
 		// Give the shell time to handle the key (e.g. Ctrl+C flushes the tty's
 		// input queue) before the next command sends more input.
-		time.Sleep(v.Options.TypingSpeed)
+		v.sleep(v.Options.TypingSpeed)
 	}
 	return nil
 }
@@ -252,12 +258,12 @@ func ExecuteShow(_ parser.Command, v *VHS) error {
 
 // ExecuteSleep sleeps for the desired time specified through the argument of
 // the Sleep command.
-func ExecuteSleep(c parser.Command, _ *VHS) error {
+func ExecuteSleep(c parser.Command, v *VHS) error {
 	dur, err := time.ParseDuration(c.Args)
 	if err != nil {
 		return fmt.Errorf("failed to parse duration: %w", err)
 	}
-	time.Sleep(dur)
+	v.sleep(dur)
 	return nil
 }
 
@@ -273,7 +279,9 @@ func ExecuteType(c parser.Command, v *VHS) error {
 	}
 	for _, r := range c.Args {
 		typeRune(v, r)
-		time.Sleep(typingSpeed)
+		if !v.sleep(typingSpeed) {
+			break
+		}
 	}
 
 	return nil
