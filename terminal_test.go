@@ -80,3 +80,14 @@ func TestTerminalCloseTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTerminalEnvOverridesShell(t *testing.T) {
+	// Env commands set the environment, which wins over the shell's
+	// settings, and COLORTERM is left as it is.
+	t.Setenv("PS1", "custom$ ")
+	t.Setenv("COLORTERM", "256color")
+	term := startTestShell(t, 40, 10)
+	term.SendText("echo [$COLORTERM] [$TERM]\r")
+	waitForText(t, term, "[256color] [xterm-256color]")
+	waitForText(t, term, "custom$ ")
+}

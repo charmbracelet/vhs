@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -49,8 +50,9 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 	}
 
 	cmd := exec.CommandContext(ctx, shell.Command[0], shell.Command[1:]...) //nolint:gosec
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")
-	cmd.Env = append(cmd.Env, shell.Env...)
+	// The environment, which Env commands set, overrides the shell's
+	// settings, as it did with ttyd, which also set TERM.
+	cmd.Env = slices.Concat(shell.Env, os.Environ(), []string{"TERM=xterm-256color"})
 	if err := pty.Start(cmd); err != nil {
 		_ = pty.Close()
 		return nil, fmt.Errorf("could not start shell %s: %w", shell.Command[0], err)
