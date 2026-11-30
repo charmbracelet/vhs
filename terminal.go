@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image/color"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"slices"
@@ -22,6 +23,7 @@ import (
 // Terminal is a shell running on a pseudo-terminal whose output is fed into a
 // virtual terminal emulator.
 type Terminal struct {
+	// pty and cmd are nil when the shell could not be started.
 	pty xpty.Pty
 	emu *vt.SafeEmulator
 	cmd *exec.Cmd
@@ -48,29 +50,43 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 		return nil, errors.New("no shell command")
 	}
 
-	pty, err := xpty.NewPty(cols, rows)
-	if err != nil {
-		return nil, fmt.Errorf("could not create pty: %w", err)
-	}
+	t := newTerminal(cols, rows)
 
 	cmd := exec.CommandContext(ctx, shell.Command[0], shell.Command[1:]...) //nolint:gosec
+	if cmd.Err != nil {
+		// Like ttyd did, record a terminal with nothing running in it.
+		go io.Copy(io.Discard, t.emu) //nolint:errcheck
+		log.Printf("could not find shell %s, recording an empty terminal: %v", shell.Command[0], cmd.Err)
+		return t, nil //nolint:nilerr
+	}
 	// The environment, which Env commands set, overrides the shell's
 	// settings, as it did with ttyd, which also set TERM.
 	cmd.Env = slices.Concat(shell.Env, os.Environ(), []string{"TERM=xterm-256color"})
+
+	pty, err := xpty.NewPty(cols, rows)
+	if err != nil {
+		_ = t.emu.Close()
+		return nil, fmt.Errorf("could not create pty: %w", err)
+	}
 	if err := pty.Start(cmd); err != nil {
 		_ = pty.Close()
+		_ = t.emu.Close()
 		return nil, fmt.Errorf("could not start shell %s: %w", shell.Command[0], err)
 	}
-
-	emu := vt.NewSafeEmulator(cols, rows)
-	t := &Terminal{pty: pty, emu: emu, cmd: cmd, lastInput: time.Now()}
+	t.pty, t.cmd = pty, cmd
 
 	// Shell output to the emulator, and emulator replies and input to the
 	// shell.
 	go t.readOutput()
-	go io.Copy(pty, emu) //nolint:errcheck
+	go io.Copy(pty, t.emu) //nolint:errcheck
 
 	return t, nil
+}
+
+// newTerminal returns a terminal emulator of the given size without a shell.
+func newTerminal(cols, rows int) *Terminal {
+	t := &Terminal{emu: vt.NewSafeEmulator(cols, rows), lastInput: time.Now()}
+	return t
 }
 
 // readOutput feeds the shell's output to the emulator until the shell exits.
@@ -94,6 +110,9 @@ func (t *Terminal) readOutput() {
 // then been quiet for the given time, so that what runs next doesn't depend
 // on how fast it started. It gives up after timeout.
 func (t *Terminal) WaitReady(ctx context.Context, quiet, timeout time.Duration) {
+	if t.cmd == nil {
+		return
+	}
 	deadline := time.After(timeout)
 	tick := time.NewTicker(WaitTick)
 	defer tick.Stop()
@@ -125,6 +144,9 @@ func (t *Terminal) SetTheme(theme Theme) {
 // Resize resizes the terminal and its pty.
 func (t *Terminal) Resize(cols, rows int) error {
 	t.emu.Resize(cols, rows)
+	if t.pty == nil {
+		return nil
+	}
 	if err := t.pty.Resize(cols, rows); err != nil {
 		return fmt.Errorf("could not resize pty: %w", err)
 	}
@@ -276,6 +298,9 @@ func (t *Terminal) Colors() (fg, bg color.Color) {
 func (t *Terminal) Close() error {
 	t.closeOnce.Do(func() {
 		_ = t.emu.Close()
+		if t.cmd == nil {
+			return
+		}
 		if t.cmd.Process != nil {
 			_ = t.cmd.Process.Kill()
 			_ = xpty.WaitProcess(context.Background(), t.cmd)

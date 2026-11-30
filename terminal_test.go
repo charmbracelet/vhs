@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,4 +91,21 @@ func TestTerminalEnvOverridesShell(t *testing.T) {
 	term.SendText("echo [$COLORTERM] [$TERM]\r")
 	waitForText(t, term, "[256color] [xterm-256color]")
 	waitForText(t, term, "custom$ ")
+}
+
+func TestTerminalMissingShell(t *testing.T) {
+	// Like ttyd did, a shell that isn't installed records an empty terminal.
+	term, err := StartTerminal(context.Background(), Shell{Command: []string{"vhs-no-such-shell"}}, 40, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = term.Close() })
+	term.WaitReady(context.Background(), time.Second, time.Minute)
+	term.SendText("echo hi\r")
+	if err := term.Resize(50, 12); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(term.Lines(), ""); got != "" {
+		t.Fatalf("expected an empty terminal, got %q", got)
+	}
 }
