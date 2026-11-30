@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	uv "github.com/charmbracelet/ultraviolet"
@@ -18,6 +19,7 @@ import (
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/text/unicode/norm"
 )
 
 // cursorBlinkInterval is how long the cursor stays on, then off, while
@@ -333,6 +335,12 @@ func (r *Renderer) drawCell(dst *image.RGBA, d cellDraw) {
 // top-left at px, py.
 func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style fontStyle, fg color.RGBA) {
 	first, n := utf8.DecodeRuneInString(s)
+	if n < len(s) {
+		// Letters followed by combining marks are drawn precomposed when
+		// Unicode has them, like browsers do.
+		s = norm.NFC.String(s)
+		first, n = utf8.DecodeRuneInString(s)
+	}
 	if n == len(s) && r.drawCustomGlyph(dst, px, py, first, fg) {
 		return
 	}
@@ -370,6 +378,7 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 	}
 
 	src := image.NewUniform(fg)
+	var base *glyphMask
 	for _, ch := range s {
 		gf := r.fonts.face(ch, style)
 		if gf == nil || gf.color != nil {
@@ -380,6 +389,14 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 			continue
 		}
 		dr := g.rect.Add(image.Pt(px+r.glyphX, py))
+		if base != nil && unicode.In(ch, unicode.Mn, unicode.Me) {
+			// Fonts place combining marks relative to the letter in
+			// different ways, which shaping sorts out. Center them over it
+			// instead, as text shapers do for fonts that don't say.
+			dr = dr.Add(image.Pt((base.rect.Min.X+base.rect.Max.X-g.rect.Min.X-g.rect.Max.X)/2, 0)) //nolint:mnd
+		} else {
+			base = g
+		}
 		draw.DrawMask(dst, dr, src, image.Point{}, g.mask, image.Point{}, draw.Over)
 		if gf.fakeBold {
 			draw.DrawMask(dst, dr.Add(image.Pt(1, 0)), src, image.Point{}, g.mask, image.Point{}, draw.Over)

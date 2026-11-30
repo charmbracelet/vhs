@@ -156,6 +156,34 @@ func TestFrameColors(t *testing.T) {
 	}
 }
 
+func TestFrameCombiningMarks(t *testing.T) {
+	term, r := newScreen(t, 6, 1)
+	// 0: e and a combining acute, 2: precomposed é, 4: q and a combining
+	// acute, which has no precomposed form.
+	write(t, term, "e\u0301 \u00e9 q\u0301")
+	text, _ := render(t, term, r, time.Now())
+	w, h := r.CellSize()
+	cell := func(col int) *image.RGBA {
+		return text.SubImage(image.Rect(col*w, 0, (col+1)*w, h)).(*image.RGBA) //nolint:forcetypeassert
+	}
+
+	for y := range h {
+		for x := range w {
+			if a, b := cell(0).RGBAAt(x, y), cell(2).RGBAAt(2*w+x, y); a != b {
+				t.Fatalf("expected e and a combining acute to look like é, pixel %d,%d is %v and %v", x, y, a, b)
+			}
+		}
+	}
+	_, bg, _, _ := DefaultTheme.colors()
+	for y := range h {
+		for x := 3 * w; x < 4*w; x++ {
+			if got := text.RGBAAt(x, y); got != toRGBA(bg) {
+				t.Fatalf("expected the acute over the q, not in the cell before it, found %v at %d,%d", got, x, y)
+			}
+		}
+	}
+}
+
 func TestFontFamilyAliases(t *testing.T) {
 	// Fonts are found by any of their family names, not only the one the
 	// index of the system fonts has.
