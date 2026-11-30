@@ -80,15 +80,18 @@ func NewRenderer(opts *Options) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	face := fonts.face('W', styleRegular).face
+	gf := fonts.face('W', styleRegular)
+	face := gf.face
 	adv, _ := face.GlyphAdvance('W')
 	m := face.Metrics()
 
 	// Cell metrics follow xterm.js: the character width is floored and the
-	// letter spacing rounded, and line height scales the character height
+	// letter spacing rounded, the character height is the font's ascent and
+	// descent, each rounded like Chrome does, and line height scales it
 	// with the text centered vertically.
 	spacing := int(math.Round(opts.LetterSpacing))
-	charH := (m.Ascent + m.Descent).Ceil()
+	ascent, descent := gf.verticalMetrics(fonts.size)
+	charH := int(math.Round(ascent) + math.Round(descent))
 	r := &Renderer{
 		fonts:       fonts,
 		cellW:       max(1, adv.Floor()+spacing),
@@ -105,7 +108,7 @@ func NewRenderer(opts *Options) (*Renderer, error) {
 	if r.cellH != charH {
 		top = int(math.Round(float64(r.cellH-charH) / 2)) //nolint:mnd
 	}
-	r.baseline = top + m.Ascent.Round()
+	r.baseline = top + int(math.Round(ascent))
 	xHeight := m.XHeight.Round()
 	if xHeight <= 0 {
 		xHeight = m.Ascent.Round() * 2 / 3 //nolint:mnd

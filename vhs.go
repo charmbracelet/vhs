@@ -75,6 +75,15 @@ const (
 	// it is ready once it has been quiet for shellQuietTime.
 	shellQuietTime    = 100 * time.Millisecond
 	shellStartTimeout = 5 * time.Second
+
+	// ttyd padded the terminal by 5 pixels on each side, and xterm.js kept
+	// 15 pixels on the right for its scrollbar. The grid is sized with what
+	// is left, as it was then.
+	ttydPadding    = 10
+	scrollbarWidth = 15
+
+	dimensionProbeAttempts      = 6
+	dimensionCorrectionAttempts = 5
 )
 
 var defaultWaitPattern = regexp.MustCompile(">$")
@@ -178,25 +187,18 @@ func (vhs *VHS) Setup() error {
 	}
 
 	cellW, cellH := renderer.CellSize()
-	if style.Columns > 0 {
-		style.Width = roundUpToEven(style.Columns*cellW + double(padding) + double(margin))
-	}
-	if style.Rows > 0 {
-		style.Height = roundUpToEven(style.Rows*cellH + double(padding) + double(margin) + bar)
+	if style.Rows > 0 || style.Columns > 0 {
+		if err := resolveRowsColumns(style, padding, margin, bar, cellW, cellH); err != nil {
+			return err
+		}
 	}
 
 	width := style.Width - double(padding) - double(margin)
 	height := style.Height - double(padding) - double(margin) - bar
-	cols, rows := 0, 0
-	if width > 0 && height > 0 {
-		cols, rows = width/cellW, height/cellH
+	if width <= 0 || height <= 0 {
+		return fmt.Errorf("could not fit the terminal in %dx%d pixels", width, height)
 	}
-	if cols < 1 || rows < 1 {
-		return fmt.Errorf(
-			"could not fit the terminal in %dx%d pixels: each cell is %dx%d pixels",
-			width, height, cellW, cellH,
-		)
-	}
+	cols, rows := fitGrid(width, height, cellW, cellH)
 
 	renderer.SetSize(width, height, cols, rows)
 	if err := vhs.term.Resize(cols, rows); err != nil {
@@ -210,6 +212,91 @@ func (vhs *VHS) Setup() error {
 	return nil
 }
 
+// fitGrid returns the number of columns and rows xterm.js gave a terminal
+// of w×h pixels in ttyd.
+func fitGrid(w, h, cellW, cellH int) (cols, rows int) {
+	return max(2, (w-ttydPadding-scrollbarWidth)/cellW), max(1, (h-ttydPadding)/cellH) //nolint:mnd
+}
+
+// resolveRowsColumns derives the pixel Width/Height that give the requested
+// Rows/Columns, overwriting style.Width/Height.
+//
+// It finds the same size VHS did when it measured xterm.js: it estimates
+// the cell size from the grid that fits at the current size, then nudges the
+// size until the grid is the one asked for. An error is returned rather than
+// settling for a grid that doesn't match.
+func resolveRowsColumns(style *StyleOptions, padding, margin, bar, cellW, cellH int) error {
+	measure := func(w, h int) (int, int) { return fitGrid(w, h, cellW, cellH) }
+
+	probeWidth := style.Width - double(padding) - double(margin)
+	probeHeight := style.Height - double(padding) - double(margin) - bar
+
+	var cellWidth, cellHeight float64
+	var measured bool
+	var lastCols, lastRows int
+	for range dimensionProbeAttempts {
+		cols, rows := measure(probeWidth, probeHeight)
+		lastCols, lastRows = cols, rows
+		if (style.Columns == 0 || cols >= style.Columns) && (style.Rows == 0 || rows >= style.Rows) {
+			cellWidth = float64(probeWidth) / float64(cols)
+			cellHeight = float64(probeHeight) / float64(rows)
+			measured = true
+			break
+		}
+		probeWidth = double(probeWidth)
+		probeHeight = double(probeHeight)
+	}
+	if !measured {
+		return fmt.Errorf(
+			"could not fit %s: terminal measured %d columns x %d rows at %dx%d pixels after %d attempts",
+			describeGrid(style.Columns, style.Rows),
+			lastCols, lastRows, probeWidth, probeHeight, dimensionProbeAttempts,
+		)
+	}
+
+	contentWidth, contentHeight := probeWidth, probeHeight
+	if style.Columns > 0 {
+		contentWidth = int(math.Round(cellWidth * float64(style.Columns)))
+	}
+	if style.Rows > 0 {
+		contentHeight = int(math.Round(cellHeight * float64(style.Rows)))
+	}
+
+	var corrected bool
+	for range dimensionCorrectionAttempts {
+		cols, rows := measure(contentWidth, contentHeight)
+		lastCols, lastRows = cols, rows
+		converged := true
+		if style.Columns > 0 && cols != style.Columns {
+			contentWidth += int(math.Round(float64(style.Columns-cols) * cellWidth))
+			converged = false
+		}
+		if style.Rows > 0 && rows != style.Rows {
+			contentHeight += int(math.Round(float64(style.Rows-rows) * cellHeight))
+			converged = false
+		}
+		if converged {
+			corrected = true
+			break
+		}
+	}
+	if !corrected {
+		return fmt.Errorf(
+			"could not resolve a viewport for %s: closest match was %d columns x %d rows after %d attempts",
+			describeGrid(style.Columns, style.Rows),
+			lastCols, lastRows, dimensionCorrectionAttempts,
+		)
+	}
+
+	if style.Columns > 0 {
+		style.Width = roundUpToEven(contentWidth + double(padding) + double(margin))
+	}
+	if style.Rows > 0 {
+		style.Height = roundUpToEven(contentHeight + double(padding) + double(margin) + bar)
+	}
+	return nil
+}
+
 // roundUpToEven rounds n up to the nearest even number. MP4 and WebM
 // encoders require even width/height, and the grid-derived dimensions above
 // can land on an odd pixel count.
@@ -218,6 +305,19 @@ func roundUpToEven(n int) int {
 		return n + 1
 	}
 	return n
+}
+
+// describeGrid names the grid size that was requested, mentioning only the
+// dimension(s) the tape actually set.
+func describeGrid(columns, rows int) string {
+	switch {
+	case columns > 0 && rows > 0:
+		return fmt.Sprintf("%d columns x %d rows", columns, rows)
+	case columns > 0:
+		return fmt.Sprintf("%d columns", columns)
+	default:
+		return fmt.Sprintf("%d rows", rows)
+	}
 }
 
 const cleanupWaitTime = 100 * time.Millisecond

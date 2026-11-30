@@ -59,10 +59,15 @@ func TestEvaluateRowsColumns(t *testing.T) {
 		t.Fatalf("expected stty to report 8 rows and 30 columns, got:\n%s", out)
 	}
 
-	// The video fits that grid plus padding.
+	// The video has the size VHS found for that grid with xterm.js.
 	opts := DefaultVHSOptions()
 	opts.FontSize = 20
 	cellW, cellH := newTestRenderer(t, opts).CellSize()
+	style := DefaultStyleOptions()
+	style.Padding, style.Rows, style.Columns = 10, 8, 30
+	if err := resolveRowsColumns(style, style.Padding, 0, 0, cellW, cellH); err != nil {
+		t.Fatal(err)
+	}
 	file, err := os.Open(gifPath)
 	if err != nil {
 		t.Fatalf("output was not created: %v", err)
@@ -72,9 +77,26 @@ func TestEvaluateRowsColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("output is not a valid GIF: %v", err)
 	}
-	wantW, wantH := roundUpToEven(30*cellW+20), roundUpToEven(8*cellH+20)
-	if cfg.Width != wantW || cfg.Height != wantH {
-		t.Fatalf("expected a %dx%d GIF, got %dx%d", wantW, wantH, cfg.Width, cfg.Height)
+	if cfg.Width != style.Width || cfg.Height != style.Height {
+		t.Fatalf("expected a %dx%d GIF, got %dx%d", style.Width, style.Height, cfg.Width, cfg.Height)
+	}
+}
+
+func TestFitGridLikeXterm(t *testing.T) {
+	// Liberation Mono at 22px in the default 1200x600 video: xterm.js fit
+	// 81 columns and 18 rows of 13x25 cells.
+	if cols, rows := fitGrid(1080, 480, 13, 25); cols != 81 || rows != 18 {
+		t.Fatalf("expected 81x18, got %dx%d", cols, rows)
+	}
+	// Set Rows 24 and Set Columns 110 with 13x23 cells made a 1582x682
+	// video.
+	style := DefaultStyleOptions()
+	style.Rows, style.Columns = 24, 110
+	if err := resolveRowsColumns(style, style.Padding, 0, 0, 13, 23); err != nil {
+		t.Fatal(err)
+	}
+	if style.Width != 1582 || style.Height != 682 {
+		t.Fatalf("expected 1582x682, got %dx%d", style.Width, style.Height)
 	}
 }
 

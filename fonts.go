@@ -101,6 +101,28 @@ func (f *fontFace) has(r rune) bool {
 	return ok
 }
 
+// verticalMetrics returns the ascent and descent of the face in pixels from
+// the table browsers take them from: OS/2's typographic ones when the font
+// asks for them (USE_TYPO_METRICS), else hhea's.
+func (f *fontFace) verticalMetrics(size float64) (ascent, descent float64) {
+	m := f.face.Metrics()
+	ascent, descent = float64(m.Ascent)/64, float64(m.Descent)/64 //nolint:mnd
+	tables, err := fontTables(f.file, f.index)
+	if err != nil {
+		return ascent, descent
+	}
+	t, ok := tables["OS/2"]
+	if !ok || t.length < 72 { //nolint:mnd
+		return ascent, descent
+	}
+	b, err := readBytes(f.file, t.offset, 72) //nolint:mnd
+	if err != nil || be16(b[62:])&(1<<7) == 0 {
+		return ascent, descent
+	}
+	scale := size / float64(f.font.UnitsPerEm())
+	return float64(int16(be16(b[68:]))) * scale, -float64(int16(be16(b[70:]))) * scale //nolint:gosec
+}
+
 // glyphFace is a face to draw a rune with, and how to fake a style the
 // family has no face for.
 type glyphFace struct {
