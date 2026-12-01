@@ -363,6 +363,7 @@ func (vhs *VHS) Render(ctx context.Context) error {
 	defer func() { _ = os.Remove(paletteFile(vhs.Options.Video)) }()
 	cmds = append(cmds, MakeMP4(ctx, vhs.Options.Video))
 	cmds = append(cmds, MakeWebM(ctx, vhs.Options.Video))
+	cmds = append(cmds, MakeFrames(ctx, vhs.Options.Video))
 	cmds = append(cmds, MakeScreenshots(ctx, vhs.Options.Screenshot)...)
 
 	for _, cmd := range cmds {
