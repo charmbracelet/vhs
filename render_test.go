@@ -131,7 +131,16 @@ func TestFrameColors(t *testing.T) {
 	write(t, term, "\x1b[2;31m\u2588\x1b[0m")   // 6: faint red
 	write(t, term, "\x1b[38;5;3m\u2588\x1b[0m") // 7: indexed theme color
 	write(t, term, "\x1b[8;31m\u2588\x1b[0m")   // 8: concealed
+	// Row 1. 0: bold indexed red is bright red too, 1: past the first 8
+	// colors it is the same.
+	write(t, term, "\x1b[2;1H\x1b[1;38;5;1m\u2588\x1b[1;38;5;100m\u2588\x1b[0m")
 	text, _ := render(t, term, r, time.Now())
+	if got, want := cellCenter(text, r, 0, 1), toRGBA(palette[9]); got != want {
+		t.Errorf("bold indexed red: expected %v, got %v", want, got)
+	}
+	if got, want := cellCenter(text, r, 1, 1), toRGBA(ansi.IndexedColor(100)); got != want {
+		t.Errorf("bold indexed 100: expected %v, got %v", want, got)
+	}
 
 	tests := []struct {
 		col  int
