@@ -118,8 +118,10 @@ func buildFFopts(opts VideoOptions, targetFile string) []string {
 		filterBuilder = filterBuilder.WithPaletteUse(palette)
 	case webm:
 		streamBuilder = streamBuilder.WithWebm()
+		filterBuilder = filterBuilder.WithEvenSize()
 	case mp4:
 		streamBuilder = streamBuilder.WithMP4()
+		filterBuilder = filterBuilder.WithEvenSize()
 	}
 
 	args := append(streamBuilder.Build(), filterBuilder.Build()...)
