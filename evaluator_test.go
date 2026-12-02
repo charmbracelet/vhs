@@ -179,3 +179,32 @@ func TestEvaluateScreenshotBeforeHide(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateTextOutputSkipsSetup(t *testing.T) {
+	requireE2E(t)
+	dir := t.TempDir()
+	txt := filepath.Join(dir, "o.txt")
+	tape := fmt.Sprintf("Output %q\nSet Width 600\nSet Height 300\nSet FontSize 20\nType \"echo a\"\nEnter\nSleep 100ms\n", filepath.ToSlash(txt))
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+	b, err := os.ReadFile(txt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One snapshot for each of the 3 commands, each as tall as the terminal.
+	snapshots := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	var sizes []int
+	n := 0
+	for _, line := range snapshots {
+		if strings.HasPrefix(line, "────") {
+			sizes = append(sizes, n)
+			n = 0
+			continue
+		}
+		n++
+	}
+	if len(sizes) != 3 || sizes[0] != sizes[1] || sizes[1] != sizes[2] {
+		t.Fatalf("expected 3 snapshots of the same height, got heights %v", sizes)
+	}
+}
