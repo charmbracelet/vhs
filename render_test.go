@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	gtfont "github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/fontscan"
+	"golang.org/x/image/math/fixed"
 )
 
 func newTestRenderer(tb testing.TB, opts Options) *Renderer {
@@ -423,4 +424,21 @@ func waitForText(tb testing.TB, term *Terminal, want string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	tb.Fatalf("timed out waiting for %q, screen:\n%s", want, strings.Join(term.Lines(), "\n"))
+}
+
+func TestRendererCellWidthLikeChrome(t *testing.T) {
+	// JetBrains Mono's W is 12px wide at 20px, but Chrome measured it as
+	// 11.99998, so xterm.js made 12px cells with the 1px letter spacing.
+	opts := DefaultVHSOptions()
+	opts.FontFamily = "JetBrains Mono"
+	for size, want := range map[int]int{15: 10, 20: 12, 25: 16, 30: 18, 35: 22, 40: 24, 50: 30} {
+		opts.FontSize = size
+		r := newTestRenderer(t, opts)
+		if adv, _ := r.fonts.face('W', styleRegular).face.GlyphAdvance('W'); adv != fixed.I(size)*3/5 {
+			t.Skip("JetBrains Mono is not installed")
+		}
+		if r.cellW != want {
+			t.Errorf("size %d: expected %dpx cells, got %d", size, want, r.cellW)
+		}
+	}
 }

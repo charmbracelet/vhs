@@ -84,18 +84,22 @@ func NewRenderer(opts *Options) (*Renderer, error) {
 	gf := fonts.face('W', styleRegular)
 	face := gf.face
 	adv, _ := face.GlyphAdvance('W')
+	charW := adv.Floor()
+	if a, ok := gf.browserAdvance('W', fonts.size); ok {
+		charW = int(math.Floor(a))
+	}
 	m := face.Metrics()
 
-	// Cell metrics follow xterm.js: the character width is floored and the
-	// letter spacing rounded, the character height is the font's ascent and
-	// descent, each rounded like Chrome does, and line height scales it
-	// with the text centered vertically.
+	// Cell metrics follow xterm.js: the character width, as Chrome measured
+	// it, is floored and the letter spacing rounded, the character height is
+	// the font's ascent and descent, each rounded like Chrome does, and line
+	// height scales it with the text centered vertically.
 	spacing := int(math.Round(opts.LetterSpacing))
 	ascent, descent := gf.verticalMetrics(fonts.size)
 	charH := int(math.Round(ascent) + math.Round(descent))
 	r := &Renderer{
 		fonts:       fonts,
-		cellW:       max(1, adv.Floor()+spacing),
+		cellW:       max(1, charW+spacing),
 		cellH:       max(1, int(math.Floor(float64(charH)*opts.LineHeight))),
 		glyphX:      max(0, spacing/2),                                  //nolint:mnd
 		lineW:       max(1, int(math.Round(float64(opts.FontSize)/15))), //nolint:mnd
