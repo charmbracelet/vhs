@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -85,27 +86,19 @@ var (
 				return errors.New("no input provided")
 			}
 
+			for _, output := range *outputs {
+				if !slices.Contains([]string{gif, webm, mp4}, filepath.Ext(output)) {
+					return fmt.Errorf("unsupported output %q: -o takes .gif, .webm and .mp4 files", output)
+				}
+			}
+
 			var publishFile string
 			out := cmd.OutOrStdout()
 			if quietFlag {
 				out = io.Discard
 			}
 			errs := Evaluate(cmd.Context(), string(input), out, func(v *VHS) {
-				// Output is being overridden, prevent all outputs
-				if len(*outputs) <= 0 {
-					publishFile = v.Options.Video.Output.GIF
-					return
-				}
-
-				for _, output := range *outputs {
-					if strings.HasSuffix(output, gif) {
-						v.Options.Video.Output.GIF = output
-					} else if strings.HasSuffix(output, webm) {
-						v.Options.Video.Output.WebM = output
-					} else if strings.HasSuffix(output, mp4) {
-						v.Options.Video.Output.MP4 = output
-					}
-				}
+				replaceOutputs(&v.Options.Video.Output, *outputs)
 
 				publishFile = v.Options.Video.Output.GIF
 			})
@@ -239,6 +232,25 @@ var (
 		},
 	}
 )
+
+// replaceOutputs replaces the video outputs of a tape with the ones given
+// with -o, if any.
+func replaceOutputs(o *VideoOutputs, outputs []string) {
+	if len(outputs) == 0 {
+		return
+	}
+	*o = VideoOutputs{}
+	for _, output := range outputs {
+		switch filepath.Ext(output) {
+		case gif:
+			o.GIF = output
+		case webm:
+			o.WebM = output
+		case mp4:
+			o.MP4 = output
+		}
+	}
+}
 
 func main() {
 	ctx, cancel := signal.NotifyContext(
