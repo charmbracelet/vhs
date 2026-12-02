@@ -424,3 +424,18 @@ func waitForText(tb testing.TB, term *Terminal, want string) {
 	}
 	tb.Fatalf("timed out waiting for %q, screen:\n%s", want, strings.Join(term.Lines(), "\n"))
 }
+
+func TestFrameOverlineAndBlink(t *testing.T) {
+	term, r := newScreen(t, 4, 1)
+	// 0: rapid blink isn't an overline, 1: overline, 2: blink off keeps it,
+	// 3: reset clears it.
+	write(t, term, "\x1b[6m \x1b[0;53m \x1b[5;25m \x1b[0m\x1b[25m ")
+	text, _ := render(t, term, r, time.Now())
+	w, _ := r.CellSize()
+	fg, bg, _, _ := DefaultTheme.colors()
+	for i, want := range []color.Color{bg, fg, fg, bg} {
+		if got := text.RGBAAt(i*w+w/2, r.charTop); got != toRGBA(want) {
+			t.Errorf("cell %d: expected %v, got %v", i, toRGBA(want), got)
+		}
+	}
+}
