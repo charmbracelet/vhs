@@ -19,6 +19,7 @@ import (
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/vector"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -59,6 +60,8 @@ type glyphKey struct {
 	r      rune
 	face   font.Face
 	italic bool
+	// gid is set instead of r for glyphs of shaped clusters.
+	gid sfnt.GlyphIndex
 }
 
 // colorKey is a color glyph drawn over a number of cells.
@@ -398,6 +401,9 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 	}
 
 	src := image.NewUniform(fg)
+	if n < len(s) && r.drawShaped(dst, px, py, s, style, src) {
+		return
+	}
 	var base *glyphMask
 	for _, ch := range s {
 		gf := r.fonts.face(ch, style)
@@ -422,6 +428,96 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 			draw.DrawMask(dst, dr.Add(image.Pt(1, 0)), src, image.Point{}, g.mask, image.Point{}, draw.Over)
 		}
 	}
+}
+
+// shapedScripts are the scripts whose clusters are drawn as the font shapes
+// them: their vowel signs are reordered and their consonants joined into
+// conjuncts, which drawing each character on its own gets wrong.
+var shapedScripts = []*unicode.RangeTable{
+	unicode.Devanagari, unicode.Bengali, unicode.Gurmukhi, unicode.Gujarati,
+	unicode.Oriya, unicode.Tamil, unicode.Telugu, unicode.Kannada,
+	unicode.Malayalam, unicode.Sinhala, unicode.Tibetan, unicode.Myanmar,
+	unicode.Khmer,
+}
+
+// drawShaped draws a cluster of one of shapedScripts with the glyphs its font
+// shapes it to. It reports false if the cluster isn't one, or its font can't
+// draw all of it.
+func (r *Renderer) drawShaped(dst *image.RGBA, px, py int, s string, style fontStyle, src image.Image) bool {
+	first, _ := utf8.DecodeRuneInString(s)
+	if !unicode.In(first, shapedScripts...) {
+		return false
+	}
+	gf := r.fonts.face(first, style)
+	if gf == nil || gf.color != nil {
+		return false
+	}
+	for _, ch := range s {
+		if !gf.has(ch) {
+			return false
+		}
+	}
+	glyphs := gf.shapeCluster(s, r.fonts.size)
+	if len(glyphs) == 0 {
+		return false
+	}
+	for _, sg := range glyphs {
+		g := r.indexGlyph(gf.fontFace, sg.gid, gf.fakeItalic)
+		if g == nil {
+			continue
+		}
+		dr := g.rect.Add(image.Pt(px+r.glyphX+sg.x.Round(), py+sg.y.Round()))
+		draw.DrawMask(dst, dr, src, image.Point{}, g.mask, image.Point{}, draw.Over)
+		if gf.fakeBold {
+			draw.DrawMask(dst, dr.Add(image.Pt(1, 0)), src, image.Point{}, g.mask, image.Point{}, draw.Over)
+		}
+	}
+	return true
+}
+
+// indexGlyph rasterizes a glyph of a font by its index, like glyph does by
+// rune, with its origin on the baseline.
+func (r *Renderer) indexGlyph(f *fontFace, gid sfnt.GlyphIndex, italic bool) *glyphMask {
+	key := glyphKey{face: f.face, italic: italic, gid: gid}
+	if g, ok := r.glyphs[key]; ok {
+		return g
+	}
+	var g *glyphMask
+	segs, err := f.font.LoadGlyph(&f.buf, gid, fixed.Int26_6(math.Round(r.fonts.size*64)), nil) //nolint:mnd
+	if b := segs.Bounds(); err == nil && !b.Empty() {
+		rect := image.Rect(b.Min.X.Floor(), b.Min.Y.Floor(), b.Max.X.Ceil(), b.Max.Y.Ceil())
+		ox, oy := float32(rect.Min.X), float32(rect.Min.Y)
+		pt := func(p fixed.Point26_6) (float32, float32) {
+			return float32(p.X)/64 - ox, float32(p.Y)/64 - oy //nolint:mnd
+		}
+		z := vector.NewRasterizer(rect.Dx(), rect.Dy())
+		for _, seg := range segs {
+			switch seg.Op {
+			case sfnt.SegmentOpMoveTo:
+				z.MoveTo(pt(seg.Args[0]))
+			case sfnt.SegmentOpLineTo:
+				z.LineTo(pt(seg.Args[0]))
+			case sfnt.SegmentOpQuadTo:
+				x1, y1 := pt(seg.Args[0])
+				x2, y2 := pt(seg.Args[1])
+				z.QuadTo(x1, y1, x2, y2)
+			case sfnt.SegmentOpCubeTo:
+				x1, y1 := pt(seg.Args[0])
+				x2, y2 := pt(seg.Args[1])
+				x3, y3 := pt(seg.Args[2])
+				z.CubeTo(x1, y1, x2, y2, x3, y3)
+			}
+		}
+		a := image.NewAlpha(image.Rect(0, 0, rect.Dx(), rect.Dy()))
+		z.Draw(a, a.Rect, image.Opaque, image.Point{})
+		boostCoverage(a)
+		g = &glyphMask{mask: a, rect: rect.Add(image.Pt(0, r.baseline))}
+		if italic {
+			g = slant(g, r.baseline)
+		}
+	}
+	r.glyphs[key] = g
+	return g
 }
 
 // emojiPresentation is the variation selector that asks for a character to
@@ -496,7 +592,7 @@ func boostCoverage(a *image.Alpha) {
 // mask buffer between calls. Italic glyphs of fonts without an italic face are
 // slanted, like browsers do.
 func (r *Renderer) glyph(ch rune, face font.Face, italic bool) *glyphMask {
-	key := glyphKey{ch, face, italic}
+	key := glyphKey{r: ch, face: face, italic: italic}
 	if g, ok := r.glyphs[key]; ok {
 		return g
 	}

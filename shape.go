@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"math/bits"
 	"sort"
 	"strings"
@@ -73,9 +74,10 @@ func slimFont(r io.ReaderAt, index int) ([]byte, error) {
 	return append(font, data.Bytes()...), nil
 }
 
-// clusterShaper shapes grapheme clusters with the substitution tables of an
-// emoji font, which join sequences (skin tones, ZWJ sequences, flags) into the
-// single glyph that has their image.
+// clusterShaper shapes grapheme clusters with the tables of a font: the
+// substitutions of an emoji font join sequences (skin tones, ZWJ sequences,
+// flags) into the single glyph that has their image, and those of scripts like
+// Devanagari form conjuncts and place vowel signs.
 type clusterShaper struct {
 	face   *gtfont.Face
 	shaper shaping.HarfbuzzShaper
@@ -131,4 +133,37 @@ func (c *clusterShaper) shape(cluster string) sfnt.GlyphIndex {
 		return 0
 	}
 	return sfnt.GlyphIndex(out.Glyphs[0].GlyphID) //nolint:gosec
+}
+
+// shapedGlyph is a glyph of a shaped cluster, and where its origin is from
+// the cluster's, in pixels with y down.
+type shapedGlyph struct {
+	gid  sfnt.GlyphIndex
+	x, y fixed.Int26_6
+}
+
+// glyphs returns the glyphs the cluster shapes to at size pixels.
+func (c *clusterShaper) glyphs(cluster string, size float64) []shapedGlyph {
+	text := []rune(cluster)
+	out := c.shaper.ShapeNoExtents(shaping.Input{
+		Text:      text,
+		RunStart:  0,
+		RunEnd:    len(text),
+		Direction: di.DirectionLTR,
+		Face:      c.face,
+		Size:      fixed.Int26_6(math.Round(size * 64)), //nolint:mnd
+		Script:    language.LookupScript(text[0]),
+		Language:  "en",
+	})
+	glyphs := make([]shapedGlyph, 0, len(out.Glyphs))
+	var pen fixed.Int26_6
+	for _, g := range out.Glyphs {
+		glyphs = append(glyphs, shapedGlyph{
+			gid: sfnt.GlyphIndex(g.GlyphID), //nolint:gosec
+			x:   pen + g.XOffset,
+			y:   -g.YOffset,
+		})
+		pen += g.Advance
+	}
+	return glyphs
 }

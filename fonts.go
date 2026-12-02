@@ -57,7 +57,7 @@ type fontFace struct {
 	color *colorGlyphs
 	buf   sfnt.Buffer
 
-	// file and index say where the font is, to shape emoji sequences with it.
+	// file and index say where the font is, to shape clusters with it.
 	file  io.ReaderAt
 	index int
 	// shaper is made when the first sequence is shaped.
@@ -69,18 +69,36 @@ type fontFace struct {
 // (a skin tone, a ZWJ sequence, a flag), or 0 if it has no image for the
 // whole sequence.
 func (f *fontFace) sequenceGlyph(cluster string) sfnt.GlyphIndex {
-	if f.color == nil || f.shaperFailed {
+	if f.color == nil {
 		return 0
 	}
-	if f.shaper == nil {
+	if s := f.clusterShaper(); s != nil {
+		return s.glyph(cluster)
+	}
+	return 0
+}
+
+// shapeCluster returns the glyphs the font draws a cluster with, positioned
+// by its shaping tables, or nil if it can't shape it.
+func (f *fontFace) shapeCluster(cluster string, size float64) []shapedGlyph {
+	if s := f.clusterShaper(); s != nil {
+		return s.glyphs(cluster, size)
+	}
+	return nil
+}
+
+// clusterShaper returns the shaper of the font, made when first needed, or
+// nil if the font can't be shaped.
+func (f *fontFace) clusterShaper() *clusterShaper {
+	if f.shaper == nil && !f.shaperFailed {
 		shaper, err := newClusterShaper(f.file, f.index)
 		if err != nil {
 			f.shaperFailed = true
-			return 0
+			return nil
 		}
 		f.shaper = shaper
 	}
-	return f.shaper.glyph(cluster)
+	return f.shaper
 }
 
 // glyphIndex returns the glyph for r, or 0 if the font has none.

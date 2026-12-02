@@ -424,3 +424,27 @@ func waitForText(tb testing.TB, term *Terminal, want string) {
 	}
 	tb.Fatalf("timed out waiting for %q, screen:\n%s", want, strings.Join(term.Lines(), "\n"))
 }
+
+func TestShapeDevanagari(t *testing.T) {
+	r := newTestRenderer(t, DefaultVHSOptions())
+	gf := r.fonts.face('\u0915', styleRegular)
+	if gf == nil {
+		t.Skip("no Devanagari font installed")
+	}
+	// क्ष is one conjunct glyph.
+	if g := gf.shapeCluster("\u0915\u094d\u0937", r.fonts.size); len(g) != 1 {
+		t.Errorf("क्ष: expected one conjunct glyph, got %d", len(g))
+	}
+	// The vowel sign of कि goes before the consonant.
+	g := gf.shapeCluster("\u0915\u093f", r.fonts.size)
+	if len(g) != 2 || g[1].gid != gf.glyphIndex('\u0915') || g[1].x <= g[0].x {
+		t.Errorf("कि: expected the vowel sign first, got %+v", g)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 4*r.cellW, r.cellH))
+	if !r.drawShaped(img, 0, 0, "\u0915\u093f", styleRegular, image.White) {
+		t.Error("expected कि to be drawn shaped")
+	}
+	if r.drawShaped(img, 0, 0, "e\u0301", styleRegular, image.White) {
+		t.Error("expected Latin to be drawn as before")
+	}
+}
