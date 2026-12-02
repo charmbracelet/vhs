@@ -424,3 +424,28 @@ func waitForText(tb testing.TB, term *Terminal, want string) {
 	}
 	tb.Fatalf("timed out waiting for %q, screen:\n%s", want, strings.Join(term.Lines(), "\n"))
 }
+
+func TestFrameEmojiByDefault(t *testing.T) {
+	r := newTestRenderer(t, DefaultVHSOptions())
+	if r.fonts.emojiFace('\u2705') == nil {
+		t.Skip("no color emoji font")
+	}
+	colorful := func(s string) bool {
+		img := image.NewRGBA(image.Rect(0, 0, 2*r.cellW, r.cellH))
+		r.drawText(img, 0, 0, 2, s, styleRegular, color.RGBA{255, 255, 255, 255})
+		for i := 0; i < len(img.Pix); i += 4 {
+			if p := img.Pix[i : i+3]; p[0] != p[1] || p[1] != p[2] {
+				return true
+			}
+		}
+		return false
+	}
+	for _, s := range []string{"\u231a", "\u2705", "\u2b50"} {
+		if !colorful(s) {
+			t.Errorf("%+q: expected a color emoji", s)
+		}
+		if colorful(s + "\ufe0e") {
+			t.Errorf("%+q: expected text when asked for", s+"\ufe0e")
+		}
+	}
+}
