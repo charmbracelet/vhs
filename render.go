@@ -400,6 +400,11 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 	src := image.NewUniform(fg)
 	var base *glyphMask
 	for _, ch := range s {
+		if unicode.Is(unicode.Variation_Selector, ch) {
+			// They choose how the character before is drawn, and some
+			// fonts have a visible placeholder glyph for them.
+			continue
+		}
 		gf := r.fonts.face(ch, style)
 		if gf == nil || gf.color != nil {
 			continue

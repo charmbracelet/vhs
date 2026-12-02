@@ -424,3 +424,17 @@ func waitForText(tb testing.TB, term *Terminal, want string) {
 	}
 	tb.Fatalf("timed out waiting for %q, screen:\n%s", want, strings.Join(term.Lines(), "\n"))
 }
+
+func TestFrameVariationSelectors(t *testing.T) {
+	r := newTestRenderer(t, DefaultVHSOptions())
+	draw := func(s string) []byte {
+		img := image.NewRGBA(image.Rect(0, 0, 2*r.cellW, r.cellH))
+		r.drawText(img, 0, 0, 1, s, styleRegular, color.RGBA{255, 255, 255, 255})
+		return img.Pix
+	}
+	for _, s := range []string{"\u2764\ufe0e", "a\ufe0e", "a\ufe00", "a\ufe01"} {
+		if !bytes.Equal(draw(s), draw(string([]rune(s)[0]))) {
+			t.Errorf("%+q: expected the variation selector to draw nothing", s)
+		}
+	}
+}
