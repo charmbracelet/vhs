@@ -9,17 +9,17 @@ func TestScreenshot(t *testing.T) {
 		opts := ScreenshotOptions{
 			nextScreenshotPath: path,
 			frameCapture:       true,
-			screenshots:        make(map[string]int),
+			screenshots:        make(map[string]shotFrame),
 		}
 
-		opts.makeScreenshot(targetFrame)
+		opts.makeScreenshot(shotFrame{frame: targetFrame})
 
 		frame, ok := opts.screenshots[path]
 		if !ok {
 			t.Errorf("Unable to create screenshot: %s", path)
 		}
 
-		if frame != targetFrame {
+		if frame.frame != targetFrame {
 			t.Errorf("Unable to create screenshot: %s", path)
 		}
 

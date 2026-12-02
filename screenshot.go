@@ -18,8 +18,8 @@ type ScreenshotOptions struct {
 	// taken is closed once the next screenshot is taken.
 	taken chan struct{}
 
-	// screenshots represents a map holding screenshot path as key and frame as value.
-	screenshots map[string]int
+	// screenshots holds the frame of each screenshot, by its path.
+	screenshots map[string]shotFrame
 
 	// Input represents location of cursor and text frames png files.
 	input string
@@ -32,15 +32,22 @@ func NewScreenshotOptions(input string, style *StyleOptions) ScreenshotOptions {
 	return ScreenshotOptions{
 		frameCapture:       false,
 		nextScreenshotPath: "",
-		screenshots:        make(map[string]int),
+		screenshots:        make(map[string]shotFrame),
 		input:              input,
 		style:              style,
 	}
 }
 
+// shotFrame is the frame a screenshot is made from. A hidden frame was drawn
+// while recording was paused, and isn't part of the video.
+type shotFrame struct {
+	frame  int
+	hidden bool
+}
+
 // makeScreenshot stores in screenshots map the target frame of the screenshot.
 // After storing frame it disables frame capture.
-func (opts *ScreenshotOptions) makeScreenshot(frame int) {
+func (opts *ScreenshotOptions) makeScreenshot(frame shotFrame) {
 	opts.screenshots[opts.nextScreenshotPath] = frame
 
 	opts.frameCapture = false
@@ -62,9 +69,13 @@ func (opts *ScreenshotOptions) enableFrameCapture(path string) {
 func MakeScreenshots(ctx context.Context, opts ScreenshotOptions) []*exec.Cmd {
 	cmds := []*exec.Cmd{} //nolint:prealloc
 
-	for path, frame := range opts.screenshots {
-		cursorStream := filepath.Join(opts.input, fmt.Sprintf(cursorFrameFormat, frame))
-		textStream := filepath.Join(opts.input, fmt.Sprintf(textFrameFormat, frame))
+	for path, shot := range opts.screenshots {
+		textFormat, cursorFormat := textFrameFormat, cursorFrameFormat
+		if shot.hidden {
+			textFormat, cursorFormat = hiddenTextFrameFormat, hiddenCursorFrameFormat
+		}
+		cursorStream := filepath.Join(opts.input, fmt.Sprintf(cursorFormat, shot.frame))
+		textStream := filepath.Join(opts.input, fmt.Sprintf(textFormat, shot.frame))
 
 		args := opts.buildFFopts(path, textStream, cursorStream)
 
