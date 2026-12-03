@@ -444,7 +444,10 @@ func TestFrameEmojiByDefault(t *testing.T) {
 		if !colorful(s) {
 			t.Errorf("%+q: expected a color emoji", s)
 		}
-		if colorful(s + "\ufe0e") {
+		// The text form needs a font that has it in text; otherwise the
+		// emoji is all there is to draw.
+		text := r.fonts.face([]rune(s)[0], styleRegular)
+		if text != nil && text.color == nil && colorful(s+"\ufe0e") {
 			t.Errorf("%+q: expected text when asked for", s+"\ufe0e")
 		}
 	}
