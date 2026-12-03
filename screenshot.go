@@ -63,6 +63,7 @@ func MakeScreenshots(ctx context.Context, opts ScreenshotOptions) []*exec.Cmd {
 	cmds := []*exec.Cmd{} //nolint:prealloc
 
 	for path, frame := range opts.screenshots {
+		ensureDir(path)
 		cursorStream := filepath.Join(opts.input, fmt.Sprintf(cursorFrameFormat, frame))
 		textStream := filepath.Join(opts.input, fmt.Sprintf(textFrameFormat, frame))
 

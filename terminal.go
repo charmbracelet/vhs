@@ -83,6 +83,11 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 		return nil, fmt.Errorf("could not start shell %s: %w", shell.Command[0], err)
 	}
 	t.pty, t.cmd = pty, cmd
+	// The shell has its own copy of the slave end. Keeping ours open would
+	// keep echoing what is typed after the shell exits.
+	if p, ok := pty.(*xpty.UnixPty); ok {
+		_ = p.Slave().Close()
+	}
 
 	// Shell output to the emulator, and emulator replies and input to the
 	// shell.
@@ -526,7 +531,7 @@ func (t *Terminal) Close() error {
 			_ = t.cmd.Process.Kill()
 			_ = xpty.WaitProcess(context.Background(), t.cmd)
 		}
-		if err := t.pty.Close(); err != nil {
+		if err := t.pty.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 			t.closeErr = fmt.Errorf("could not close pty: %w", err)
 		}
 	})

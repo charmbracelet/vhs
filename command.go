@@ -23,7 +23,9 @@ func Execute(c parser.Command, v *VHS) error {
 		return fmt.Errorf("failed to execute command: %w", err)
 	}
 
-	if v.recording && v.Options.Test.Output != "" {
+	// The terminal only has its size once it is set up, after the settings
+	// at the top of the tape: snapshots before that are of a blank terminal.
+	if v.recording && v.renderer != nil && v.Options.Test.Output != "" {
 		err := v.SaveOutput()
 		if err != nil {
 			return fmt.Errorf("failed to save output: %w", err)

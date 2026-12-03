@@ -82,6 +82,18 @@ func TestTerminalCloseTwice(t *testing.T) {
 	}
 }
 
+func TestTerminalNoEchoAfterExit(t *testing.T) {
+	term := startTestShell(t, 40, 10)
+	term.SendText("echo by\"\"e; exit\r")
+	waitForText(t, term, "bye")
+	time.Sleep(300 * time.Millisecond)
+	term.SendText("typed after exit\r")
+	time.Sleep(300 * time.Millisecond)
+	if screen := strings.Join(term.Lines(), "\n"); strings.Contains(screen, "typed after exit") {
+		t.Fatalf("expected nothing echoed after the shell exited, screen:\n%s", screen)
+	}
+}
+
 func TestTerminalEnvOverridesShell(t *testing.T) {
 	// Env commands set the environment, which wins over the shell's
 	// settings, and COLORTERM is left as it is.
