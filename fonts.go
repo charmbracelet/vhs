@@ -23,6 +23,7 @@ import (
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
+	"golang.org/x/image/math/fixed"
 )
 
 // fontStyle selects one of the four faces of a font family. It is a bit set,
@@ -99,6 +100,26 @@ func (f *fontFace) has(r rune) bool {
 	}
 	_, _, ok := f.face.GlyphBounds(r)
 	return ok
+}
+
+// browserAdvance returns the advance of r in pixels as Chrome measured it
+// on Linux: FreeType's linear advance, scaled in 16.16 fixed point, which
+// falls just short of a whole pixel at some sizes, 11.99998 for 12 at 20px.
+func (f *fontFace) browserAdvance(r rune, size float64) (float64, bool) {
+	em := f.font.UnitsPerEm()
+	gid, err := f.font.GlyphIndex(&f.buf, r)
+	if err != nil || gid == 0 || em == 0 {
+		return 0, false
+	}
+	// At a size of one pixel per unit, the advance in 26.6 is in units.
+	units, err := f.font.GlyphAdvance(&f.buf, gid, fixed.Int26_6(em), font.HintingNone)
+	if err != nil {
+		return 0, false
+	}
+	upm := int64(em)
+	scale := (int64(math.Round(size*64))<<16 + upm/2) / upm //nolint:mnd
+	adv := (int64(units)*scale + 32) / 64                   //nolint:mnd
+	return float64(adv) / (1 << 16), true                   //nolint:mnd
 }
 
 // verticalMetrics returns the ascent and descent of the face in pixels from
