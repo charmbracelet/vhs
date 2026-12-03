@@ -186,8 +186,9 @@ func TestEvaluateScreenshotWhileHidden(t *testing.T) {
 	dir := t.TempDir()
 	shot := filepath.Join(dir, "hidden.png")
 	last := filepath.Join(dir, "last.png")
-	tape := fmt.Sprintf("Output %q\nSet Width 320\nSet Height 200\nType hi\nSleep 200ms\nHide\nScreenshot %q\nType \"echo AFTER\"\nEnter\nSleep 300ms\nShow\nSleep 200ms\nHide\nScreenshot %q\n",
-		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(shot), filepath.ToSlash(last))
+	frames := filepath.Join(dir, "frames") + "/"
+	tape := fmt.Sprintf("Output %q\nOutput %q\nSet Width 320\nSet Height 200\nType hi\nSleep 200ms\nHide\nScreenshot %q\nType \"echo AFTER\"\nEnter\nSleep 300ms\nShow\nSleep 200ms\nHide\nScreenshot %q\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(frames), filepath.ToSlash(shot), filepath.ToSlash(last))
 	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
 		t.Fatalf("Evaluate failed: %v", errs)
 	}
@@ -204,5 +205,10 @@ func TestEvaluateScreenshotWhileHidden(t *testing.T) {
 	b, _ := os.ReadFile(last)
 	if bytes.Equal(a, b) {
 		t.Fatal("expected the hidden screenshot to show the terminal at the time it was taken")
+	}
+	// The saved frames are the video's only.
+	hidden, _ := filepath.Glob(filepath.Join(frames, "frame-hidden-*"))
+	if len(hidden) != 0 {
+		t.Fatalf("expected no hidden frames among the saved frames, found %v", hidden)
 	}
 }
