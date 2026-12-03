@@ -202,6 +202,11 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 			}
 			return indexed(int(c))
 		case ansi.IndexedColor:
+			// xterm.js brightens bold text in the first 8 colors however
+			// they were set.
+			if bold && c < 8 { //nolint:mnd
+				c += 8
+			}
 			return indexed(int(c))
 		default:
 			return toRGBA(c)
