@@ -14,17 +14,17 @@ func TestScreenshot(t *testing.T) {
 		opts := ScreenshotOptions{
 			nextScreenshotPath: path,
 			frameCapture:       true,
-			screenshots:        make(map[string]int),
+			screenshots:        make(map[string]shotFrame),
 		}
 
-		opts.makeScreenshot(targetFrame)
+		opts.makeScreenshot(shotFrame{frame: targetFrame})
 
 		frame, ok := opts.screenshots[path]
 		if !ok {
 			t.Errorf("Unable to create screenshot: %s", path)
 		}
 
-		if frame != targetFrame {
+		if frame.frame != targetFrame {
 			t.Errorf("Unable to create screenshot: %s", path)
 		}
 
@@ -55,7 +55,7 @@ func TestScreenshot(t *testing.T) {
 func TestMakeScreenshotsCreatesDirectories(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "shots", "nested", "shot.png")
 	opts := NewScreenshotOptions(t.TempDir(), DefaultStyleOptions())
-	opts.screenshots[path] = 1
+	opts.screenshots[path] = shotFrame{frame: 1}
 	MakeScreenshots(context.Background(), opts)
 	if info, err := os.Stat(filepath.Dir(path)); err != nil || !info.IsDir() {
 		t.Fatalf("expected the screenshot's folder to be created: %v", err)

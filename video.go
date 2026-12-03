@@ -20,6 +20,9 @@ import (
 const (
 	textFrameFormat   = "frame-text-%05d.png"
 	cursorFrameFormat = "frame-cursor-%05d.png"
+	// Frames drawn for screenshots while hidden, which the video skips.
+	hiddenTextFrameFormat   = "frame-hidden-text-%05d.png"
+	hiddenCursorFrameFormat = "frame-hidden-cursor-%05d.png"
 )
 
 const (

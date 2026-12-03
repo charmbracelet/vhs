@@ -84,6 +84,24 @@ func TestRendererCellMetrics(t *testing.T) {
 	}
 }
 
+func TestRendererCellWidthLikeChrome(t *testing.T) {
+	// JetBrains Mono's W is 12px wide at 20px, but Chrome measured it as
+	// 11.99998, so xterm.js made 12px cells with the 1px letter spacing.
+	opts := DefaultVHSOptions()
+	opts.FontFamily = "JetBrains Mono"
+	for size, want := range map[int]int{15: 10, 20: 12, 25: 16, 30: 18, 35: 22, 40: 24, 50: 30} {
+		opts.FontSize = size
+		r := newTestRenderer(t, opts)
+		f := r.fonts.face('W', styleRegular).fontFace
+		if name, _ := f.font.Name(&f.buf, sfnt.NameIDFamily); !strings.HasPrefix(strings.ReplaceAll(name, " ", ""), "JetBrainsMono") {
+			t.Skipf("JetBrains Mono is not installed, got %q", name)
+		}
+		if r.cellW != want {
+			t.Errorf("size %d: expected %dpx cells, got %d", size, want, r.cellW)
+		}
+	}
+}
+
 func TestRendererMonospaceFallback(t *testing.T) {
 	// A family that isn't installed must fall back to a monospace font, not
 	// to the symbol fonts that come next.
@@ -450,20 +468,30 @@ func TestFrameVariationSelectors(t *testing.T) {
 	}
 }
 
-func TestRendererCellWidthLikeChrome(t *testing.T) {
-	// JetBrains Mono's W is 12px wide at 20px, but Chrome measured it as
-	// 11.99998, so xterm.js made 12px cells with the 1px letter spacing.
-	opts := DefaultVHSOptions()
-	opts.FontFamily = "JetBrains Mono"
-	for size, want := range map[int]int{15: 10, 20: 12, 25: 16, 30: 18, 35: 22, 40: 24, 50: 30} {
-		opts.FontSize = size
-		r := newTestRenderer(t, opts)
-		f := r.fonts.face('W', styleRegular).fontFace
-		if name, _ := f.font.Name(&f.buf, sfnt.NameIDFamily); !strings.HasPrefix(strings.ReplaceAll(name, " ", ""), "JetBrainsMono") {
-			t.Skipf("JetBrains Mono is not installed, got %q", name)
+func TestFrameEmojiByDefault(t *testing.T) {
+	r := newTestRenderer(t, DefaultVHSOptions())
+	if r.fonts.emojiFace('\u2705') == nil {
+		t.Skip("no color emoji font")
+	}
+	colorful := func(s string) bool {
+		img := image.NewRGBA(image.Rect(0, 0, 2*r.cellW, r.cellH))
+		r.drawText(img, 0, 0, 2, s, styleRegular, color.RGBA{255, 255, 255, 255})
+		for i := 0; i < len(img.Pix); i += 4 {
+			if p := img.Pix[i : i+3]; p[0] != p[1] || p[1] != p[2] {
+				return true
+			}
 		}
-		if r.cellW != want {
-			t.Errorf("size %d: expected %dpx cells, got %d", size, want, r.cellW)
+		return false
+	}
+	for _, s := range []string{"\u231a", "\u2705", "\u2b50"} {
+		if !colorful(s) {
+			t.Errorf("%+q: expected a color emoji", s)
+		}
+		// The text form needs a font that has it in text; otherwise the
+		// emoji is all there is to draw.
+		text := r.fonts.face([]rune(s)[0], styleRegular)
+		if text != nil && text.color == nil && colorful(s+"\ufe0e") {
+			t.Errorf("%+q: expected text when asked for", s+"\ufe0e")
 		}
 	}
 }
