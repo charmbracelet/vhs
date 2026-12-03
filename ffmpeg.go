@@ -192,6 +192,22 @@ func (fb *FilterComplexBuilder) WithPaletteUse(paletteStream int) *FilterComplex
 	return fb
 }
 
+// WithEvenDimensions pads odd video dimensions to even values so yuv420p
+// codecs (libx264, VP8/VP9) can encode odd Width or Height without failing.
+func (fb *FilterComplexBuilder) WithEvenDimensions() *FilterComplexBuilder {
+	if fb.style.Width%2 != 0 || fb.style.Height%2 != 0 {
+		fb.filterComplex.WriteString(";")
+		_, _ = fmt.Fprintf(
+			fb.filterComplex,
+			"\n\t\t[%s]pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0:%s[even]",
+			fb.prevStageName,
+			fb.style.BackgroundColor,
+		)
+		fb.prevStageName = "even"
+	}
+	return fb
+}
+
 // Build returns filter_complex used in ffmepg.
 func (fb *FilterComplexBuilder) Build() []string {
 	return []string{
