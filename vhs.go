@@ -474,11 +474,15 @@ func (p *pngBuffers) Put(b *png.EncoderBuffer) { p.pool.Put(b) }
 var pngEncoder = png.Encoder{CompressionLevel: png.BestSpeed, BufferPool: &pngBuffers{}}
 
 // writeFrame writes the layers of frame n once they are encoded.
-func writeFrame(dir string, n int, text, cursor *encodedLayer) error {
+func writeFrame(dir string, n int, text, cursor *encodedLayer, hidden bool) error {
+	textFormat, cursorFormat := textFrameFormat, cursorFrameFormat
+	if hidden {
+		textFormat, cursorFormat = hiddenTextFrameFormat, hiddenCursorFrameFormat
+	}
 	for _, l := range []struct {
 		layer  *encodedLayer
 		format string
-	}{{cursor, cursorFrameFormat}, {text, textFrameFormat}} {
+	}{{cursor, cursorFormat}, {text, textFormat}} {
 		<-l.layer.done
 		if l.layer.err != nil {
 			return l.layer.err
@@ -521,7 +525,7 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 			return l
 		}
 		var text, cursor *encodedLayer
-		counter := 0
+		counter, hiddenCounter := 0, 0
 		start := time.Now()
 		for {
 			select {
@@ -551,7 +555,8 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				vhs.mutex.Lock()
 				recording, capture := vhs.recording, vhs.Options.Screenshot.frameCapture
 				vhs.mutex.Unlock()
-				if !recording {
+				// While hidden, a frame is only drawn for a screenshot.
+				if !recording && !capture {
 					continue
 				}
 
@@ -563,10 +568,17 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 					cursor = encode(c, vhs.renderer.ReleaseCursor)
 				}
 
-				counter++
-				text, cursor, n := text, cursor, counter
+				shot := shotFrame{hidden: !recording}
+				if recording {
+					counter++
+					shot.frame = counter
+				} else {
+					hiddenCounter++
+					shot.frame = hiddenCounter
+				}
+				text, cursor := text, cursor
 				wg.Go(func() {
-					if err := writeFrame(vhs.Options.Video.Input, n, text, cursor); err != nil {
+					if err := writeFrame(vhs.Options.Video.Input, shot.frame, text, cursor, shot.hidden); err != nil {
 						ch <- err
 					}
 				})
@@ -574,7 +586,7 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				// Capture current frame and disable frame capturing
 				if capture {
 					vhs.mutex.Lock()
-					vhs.Options.Screenshot.makeScreenshot(counter)
+					vhs.Options.Screenshot.makeScreenshot(shot)
 					vhs.mutex.Unlock()
 				}
 			}
@@ -612,15 +624,15 @@ func (vhs *VHS) PauseRecording() {
 }
 
 // ScreenshotNextFrame indicates to VHS that screenshot of next frame must be
-// taken. While frames are recorded, it waits until it is, so that a Hide or
-// the end of the tape right after doesn't lose it.
+// taken, even while hidden. It waits until it is, so that what the tape does
+// next, a Hide, more input or its end, doesn't change or lose it.
 func (vhs *VHS) ScreenshotNextFrame(path string) {
 	vhs.mutex.Lock()
 	vhs.Options.Screenshot.enableFrameCapture(path)
-	taken, recording := vhs.Options.Screenshot.taken, vhs.recording
+	taken := vhs.Options.Screenshot.taken
 	vhs.mutex.Unlock()
 
-	if recording && vhs.stopped != nil {
+	if vhs.stopped != nil {
 		select {
 		case <-taken:
 		case <-vhs.stopped:

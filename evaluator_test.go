@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -206,5 +207,37 @@ func TestEvaluateTextOutputSkipsSetup(t *testing.T) {
 	}
 	if len(sizes) != 3 || sizes[0] != sizes[1] || sizes[1] != sizes[2] {
 		t.Fatalf("expected 3 snapshots of the same height, got heights %v", sizes)
+	}
+}
+
+func TestEvaluateScreenshotWhileHidden(t *testing.T) {
+	requireE2E(t)
+	dir := t.TempDir()
+	shot := filepath.Join(dir, "hidden.png")
+	last := filepath.Join(dir, "last.png")
+	frames := filepath.Join(dir, "frames") + "/"
+	tape := fmt.Sprintf("Output %q\nOutput %q\nSet Width 320\nSet Height 200\nType hi\nSleep 200ms\nHide\nScreenshot %q\nType \"echo AFTER\"\nEnter\nSleep 300ms\nShow\nSleep 200ms\nHide\nScreenshot %q\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(frames), filepath.ToSlash(shot), filepath.ToSlash(last))
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+	// The screenshot at the end of the tape, while hidden, is written.
+	if _, err := os.Stat(last); err != nil {
+		t.Fatalf("expected the last screenshot to be taken: %v", err)
+	}
+	// The one taken while hidden is from before AFTER was typed, so it
+	// differs from the last one.
+	a, err := os.ReadFile(shot)
+	if err != nil {
+		t.Fatalf("expected the hidden screenshot to be taken: %v", err)
+	}
+	b, _ := os.ReadFile(last)
+	if bytes.Equal(a, b) {
+		t.Fatal("expected the hidden screenshot to show the terminal at the time it was taken")
+	}
+	// The saved frames are the video's only.
+	hidden, _ := filepath.Glob(filepath.Join(frames, "frame-hidden-*"))
+	if len(hidden) != 0 {
+		t.Fatalf("expected no hidden frames among the saved frames, found %v", hidden)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/charmbracelet/vhs/lexer"
 	"github.com/charmbracelet/vhs/parser"
@@ -110,6 +111,12 @@ func Evaluate(ctx context.Context, tape string, out io.Writer, opts ...Evaluator
 	// Clean up temporary files at the end.
 	defer func() {
 		if v.Options.Video.Output.Frames != "" {
+			// Frames drawn only for screenshots while hidden aren't part of
+			// the video, so they aren't saved with its frames.
+			hidden, _ := filepath.Glob(filepath.Join(v.Options.Video.Input, "frame-hidden-*.png"))
+			for _, f := range hidden {
+				_ = os.Remove(f)
+			}
 			// Move the frames to the output directory.
 			_ = os.Rename(v.Options.Video.Input, v.Options.Video.Output.Frames)
 		}
