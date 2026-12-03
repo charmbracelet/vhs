@@ -82,6 +82,14 @@ type clusterShaper struct {
 	face   *gtfont.Face
 	shaper shaping.HarfbuzzShaper
 	cache  map[string]sfnt.GlyphIndex
+	// shaped holds the glyphs of the clusters shaped so far, which are
+	// drawn again on every frame.
+	shaped map[shapedKey][]shapedGlyph
+}
+
+type shapedKey struct {
+	cluster string
+	size    float64
 }
 
 func newClusterShaper(r io.ReaderAt, index int) (*clusterShaper, error) {
@@ -97,7 +105,11 @@ func newClusterShaper(r io.ReaderAt, index int) (*clusterShaper, error) {
 	if err != nil {
 		return nil, fmt.Errorf("could not read font: %w", err)
 	}
-	return &clusterShaper{face: gtfont.NewFace(font), cache: map[string]sfnt.GlyphIndex{}}, nil
+	return &clusterShaper{
+		face:   gtfont.NewFace(font),
+		cache:  map[string]sfnt.GlyphIndex{},
+		shaped: map[shapedKey][]shapedGlyph{},
+	}, nil
 }
 
 // glyph returns the glyph the font draws the cluster with, or 0 if it takes
@@ -144,6 +156,10 @@ type shapedGlyph struct {
 
 // glyphs returns the glyphs the cluster shapes to at size pixels.
 func (c *clusterShaper) glyphs(cluster string, size float64) []shapedGlyph {
+	key := shapedKey{cluster, size}
+	if g, ok := c.shaped[key]; ok {
+		return g
+	}
 	text := []rune(cluster)
 	out := c.shaper.ShapeNoExtents(shaping.Input{
 		Text:      text,
@@ -165,5 +181,6 @@ func (c *clusterShaper) glyphs(cluster string, size float64) []shapedGlyph {
 		})
 		pen += g.Advance
 	}
+	c.shaped[key] = glyphs
 	return glyphs
 }

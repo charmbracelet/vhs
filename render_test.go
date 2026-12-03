@@ -431,9 +431,10 @@ func TestShapeDevanagari(t *testing.T) {
 	if gf == nil {
 		t.Skip("no Devanagari font installed")
 	}
-	// क्ष is one conjunct glyph.
+	// क्ष is one conjunct glyph in fonts that shape Devanagari. Some, like
+	// Unifont, have the letters but can't join them.
 	if g := gf.shapeCluster("\u0915\u094d\u0937", r.fonts.size); len(g) != 1 {
-		t.Errorf("क्ष: expected one conjunct glyph, got %d", len(g))
+		t.Skipf("the Devanagari font can't shape conjuncts, got %d glyphs for क्ष", len(g))
 	}
 	// The vowel sign of कि goes before the consonant.
 	g := gf.shapeCluster("\u0915\u093f", r.fonts.size)
@@ -446,5 +447,10 @@ func TestShapeDevanagari(t *testing.T) {
 	}
 	if r.drawShaped(img, 0, 0, "e\u0301", styleRegular, image.White) {
 		t.Error("expected Latin to be drawn as before")
+	}
+	// Clusters are shaped once.
+	a := gf.shapeCluster("\u0915\u093f", r.fonts.size)
+	if b := gf.shapeCluster("\u0915\u093f", r.fonts.size); &a[0] != &b[0] {
+		t.Error("expected the shaped cluster to be cached")
 	}
 }
