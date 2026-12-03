@@ -288,9 +288,19 @@ func (t *Terminal) registerHandlers() {
 
 	// ponytail: the cells have no room for an overline attribute, so SGR 53
 	// and 55 are stored as rapid blink (SGR 6 and 25), which is drawn as an
-	// overline. Programs that ask for rapid blink get an overline, and SGR 25
-	// also clears it. Drop this when the cells get an overline attribute.
+	// overline. Blink isn't drawn, so a real rapid blink becomes a blink, and
+	// a real blink off keeps an overline that is on. Whether it is on is
+	// tracked here, which a pen restored by DECRC can get wrong. Drop this
+	// when the cells get an overline attribute.
+	var overline bool
+	emu.RegisterEscHandler('c', func() bool {
+		overline = false
+		return false
+	})
 	emu.RegisterCsiHandler('m', func(params ansi.Params) bool {
+		if len(params) == 0 {
+			overline = false
+		}
 		for i := 0; i < len(params); i++ {
 			switch v := params[i].Param(0); {
 			case params[i].HasMore():
@@ -305,9 +315,17 @@ func (t *Terminal) registerHandlers() {
 				} else if mode == 2 {
 					i += 4
 				}
+			case v == 0:
+				overline = false
+			case v == 6: //nolint:mnd
+				params[i] = 5
+			case v == 25 && overline: //nolint:mnd
+				params[i] = 5
 			case v == 53: //nolint:mnd
+				overline = true
 				params[i] = 6
 			case v == 55: //nolint:mnd
+				overline = false
 				params[i] = 25
 			}
 		}
