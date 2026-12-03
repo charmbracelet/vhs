@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestScreenshot(t *testing.T) {
 	t.Run("makeScreenshot should add screenshot to map and disable capture", func(t *testing.T) {
@@ -45,4 +50,14 @@ func TestScreenshot(t *testing.T) {
 			t.Errorf("nextScreenshotPath: %s, expected: %s", opts.nextScreenshotPath, path)
 		}
 	})
+}
+
+func TestMakeScreenshotsCreatesDirectories(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shots", "nested", "shot.png")
+	opts := NewScreenshotOptions(t.TempDir(), DefaultStyleOptions())
+	opts.screenshots[path] = 1
+	MakeScreenshots(context.Background(), opts)
+	if info, err := os.Stat(filepath.Dir(path)); err != nil || !info.IsDir() {
+		t.Fatalf("expected the screenshot's folder to be created: %v", err)
+	}
 }
