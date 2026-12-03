@@ -70,6 +70,7 @@ func MakeScreenshots(ctx context.Context, opts ScreenshotOptions) []*exec.Cmd {
 	cmds := []*exec.Cmd{} //nolint:prealloc
 
 	for path, shot := range opts.screenshots {
+		ensureDir(path)
 		textFormat, cursorFormat := textFrameFormat, cursorFrameFormat
 		if shot.hidden {
 			textFormat, cursorFormat = hiddenTextFrameFormat, hiddenCursorFrameFormat

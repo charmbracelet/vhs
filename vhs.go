@@ -101,9 +101,12 @@ var defaultFontFamily = strings.Join([]string{
 	"monospace",
 }, fontsSeparator)
 
-// symbolsFallback are fonts used for symbols the chosen fonts lack.
+// symbolsFallback are fonts used for symbols the chosen fonts lack. The Nerd
+// Font ones draw Nerd Font icons when they are installed.
 var symbolsFallback = []string{
 	"Apple Symbols",
+	"Symbols Nerd Font Mono",
+	"Symbols Nerd Font",
 }
 
 // DefaultVHSOptions returns the default set of options to use for the setup function.
