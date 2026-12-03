@@ -370,9 +370,11 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 		return
 	}
 	// Emoji are drawn from the images in their font. A variation selector
-	// asks for the emoji of a character that also has a text form.
+	// asks for the emoji of a character that also has a text form, and
+	// some characters are emoji unless one asks for the text form.
 	gf := r.fonts.face(first, style)
-	if strings.ContainsRune(s, emojiPresentation) {
+	if strings.ContainsRune(s, emojiPresentation) ||
+		unicode.Is(emojiByDefault, first) && !strings.ContainsRune(s, textPresentation) {
 		if e := r.fonts.emojiFace(first); e != nil {
 			gf = e
 		}
@@ -437,6 +439,10 @@ func (r *Renderer) drawText(dst *image.RGBA, px, py, cells int, s string, style 
 // emojiPresentation is the variation selector that asks for a character to
 // be drawn as an emoji.
 const emojiPresentation = '\ufe0f'
+
+// textPresentation is the variation selector that asks for a character to be
+// drawn as text.
+const textPresentation = '\ufe0e'
 
 // regionalIndicatorA is the regional indicator for the letter A.
 const regionalIndicatorA = 0x1f1e6
