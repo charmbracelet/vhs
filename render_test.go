@@ -97,14 +97,15 @@ func TestRendererMonospaceFallback(t *testing.T) {
 }
 
 func TestFontFamilies(t *testing.T) {
+	symbols := "Apple Symbols,Symbols Nerd Font Mono,Symbols Nerd Font"
 	tests := []struct {
 		in             string
 		want, fallback string
 	}{
-		{"DejaVu Sans Mono", "DejaVu Sans Mono,monospace", "Apple Symbols"},
-		{"Hack, 'Fira Code' ,Apple Symbols", "Hack,Fira Code,monospace", "Apple Symbols,Apple Symbols"},
-		{"Hack,monospace,Noto Sans", "Hack,monospace", "Noto Sans,Apple Symbols"},
-		{"Hack,Monospace", "Hack,Monospace", "Apple Symbols"},
+		{"DejaVu Sans Mono", "DejaVu Sans Mono,monospace", symbols},
+		{"Hack, 'Fira Code' ,Apple Symbols", "Hack,Fira Code,monospace", "Apple Symbols," + symbols},
+		{"Hack,monospace,Noto Sans", "Hack,monospace", "Noto Sans," + symbols},
+		{"Hack,Monospace", "Hack,Monospace", symbols},
 	}
 	for _, tt := range tests {
 		families, fallback := fontFamilies(tt.in)
