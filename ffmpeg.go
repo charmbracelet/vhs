@@ -168,6 +168,22 @@ func (fb *FilterComplexBuilder) WithMarginFill(marginStream int) *FilterComplexB
 	return fb
 }
 
+// WithEvenSize pads the video by a pixel on the right or bottom where it is
+// odd, which MP4 and WebM encoders can't take, with the color of that edge.
+func (fb *FilterComplexBuilder) WithEvenSize() *FilterComplexBuilder {
+	if fb.style.Width%2 == 0 && fb.style.Height%2 == 0 {
+		return fb
+	}
+	edge := fb.style.BackgroundColor
+	if fb.style.Margin > 0 && strings.HasPrefix(fb.style.MarginFill, "#") {
+		edge = fb.style.MarginFill
+	}
+	fb.filterComplex.WriteString(";")
+	_, _ = fmt.Fprintf(fb.filterComplex, "\n\t\t[%s]pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0:%s[even]", fb.prevStageName, edge)
+	fb.prevStageName = "even"
+	return fb
+}
+
 // WithPaletteGen makes the output the GIF palette that suits the video.
 //
 // The palette is made in a pass of its own: making it in the pass that uses
