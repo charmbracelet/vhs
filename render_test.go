@@ -16,7 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	gtfont "github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/fontscan"
-	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/font/sfnt"
 )
 
 func newTestRenderer(tb testing.TB, opts Options) *Renderer {
@@ -434,8 +434,9 @@ func TestRendererCellWidthLikeChrome(t *testing.T) {
 	for size, want := range map[int]int{15: 10, 20: 12, 25: 16, 30: 18, 35: 22, 40: 24, 50: 30} {
 		opts.FontSize = size
 		r := newTestRenderer(t, opts)
-		if adv, _ := r.fonts.face('W', styleRegular).face.GlyphAdvance('W'); adv != fixed.I(size)*3/5 {
-			t.Skip("JetBrains Mono is not installed")
+		f := r.fonts.face('W', styleRegular).fontFace
+		if name, _ := f.font.Name(&f.buf, sfnt.NameIDFamily); !strings.HasPrefix(strings.ReplaceAll(name, " ", ""), "JetBrainsMono") {
+			t.Skipf("JetBrains Mono is not installed, got %q", name)
 		}
 		if r.cellW != want {
 			t.Errorf("size %d: expected %dpx cells, got %d", size, want, r.cellW)
