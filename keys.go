@@ -13,24 +13,24 @@ import (
 	"unicode"
 
 	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 )
 
 // Named keys used by tape commands.
 var (
-	keyBackspace = uv.KeyPressEvent{Code: vt.KeyBackspace}
-	keyDelete    = uv.KeyPressEvent{Code: vt.KeyDelete}
-	keyInsert    = uv.KeyPressEvent{Code: vt.KeyInsert}
-	keyDown      = uv.KeyPressEvent{Code: vt.KeyDown}
-	keyEnter     = uv.KeyPressEvent{Code: vt.KeyEnter}
-	keyLeft      = uv.KeyPressEvent{Code: vt.KeyLeft}
-	keyRight     = uv.KeyPressEvent{Code: vt.KeyRight}
-	keySpace     = uv.KeyPressEvent{Code: vt.KeySpace, Text: " "}
-	keyUp        = uv.KeyPressEvent{Code: vt.KeyUp}
-	keyTab       = uv.KeyPressEvent{Code: vt.KeyTab}
-	keyEscape    = uv.KeyPressEvent{Code: vt.KeyEscape}
-	keyPgUp      = uv.KeyPressEvent{Code: vt.KeyPgUp}
-	keyPgDown    = uv.KeyPressEvent{Code: vt.KeyPgDown}
+	keyBackspace = uv.KeyPressEvent{Code: cvt.KeyBackspace}
+	keyDelete    = uv.KeyPressEvent{Code: cvt.KeyDelete}
+	keyInsert    = uv.KeyPressEvent{Code: cvt.KeyInsert}
+	keyDown      = uv.KeyPressEvent{Code: cvt.KeyDown}
+	keyEnter     = uv.KeyPressEvent{Code: cvt.KeyEnter}
+	keyLeft      = uv.KeyPressEvent{Code: cvt.KeyLeft}
+	keyRight     = uv.KeyPressEvent{Code: cvt.KeyRight}
+	keySpace     = uv.KeyPressEvent{Code: cvt.KeySpace, Text: " "}
+	keyUp        = uv.KeyPressEvent{Code: cvt.KeyUp}
+	keyTab       = uv.KeyPressEvent{Code: cvt.KeyTab}
+	keyEscape    = uv.KeyPressEvent{Code: cvt.KeyEscape}
+	keyPgUp      = uv.KeyPressEvent{Code: cvt.KeyPgUp}
+	keyPgDown    = uv.KeyPressEvent{Code: cvt.KeyPgDown}
 )
 
 // runeKeys are the characters that are sent as a key of their own.
@@ -96,19 +96,19 @@ func ctrlKey(args string) (uv.KeyPressEvent, bool) {
 			// A modifier on its own sends nothing.
 			return k, false
 		case "Enter":
-			k.Code = vt.KeyEnter
+			k.Code = cvt.KeyEnter
 		case "Space":
-			k.Code = vt.KeySpace
+			k.Code = cvt.KeySpace
 		case "Backspace":
-			k.Code = vt.KeyBackspace
+			k.Code = cvt.KeyBackspace
 		case "Left":
-			k.Code = vt.KeyLeft
+			k.Code = cvt.KeyLeft
 		case "Right":
-			k.Code = vt.KeyRight
+			k.Code = cvt.KeyRight
 		case "Up":
-			k.Code = vt.KeyUp
+			k.Code = cvt.KeyUp
 		case "Down":
-			k.Code = vt.KeyDown
+			k.Code = cvt.KeyDown
 		default:
 			r := []rune(arg)[0]
 			switch {
@@ -116,7 +116,7 @@ func ctrlKey(args string) (uv.KeyPressEvent, bool) {
 				r = unicode.ToLower(r)
 				k.Mod |= uv.ModShift
 			case r == '@':
-				r = vt.KeySpace // Ctrl+@ is NUL, like Ctrl+Space.
+				r = cvt.KeySpace // Ctrl+@ is NUL, like Ctrl+Space.
 			case r == '-':
 				r = '_' // Ctrl+- is the same control character as Ctrl+_.
 			}

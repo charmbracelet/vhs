@@ -119,8 +119,11 @@ func TestFontFallbacks(t *testing.T) {
 		t.Error("expected emoji to come from a color font")
 	}
 	// Private use characters are only drawn from listed fonts, since they
-	// mean something different in each font.
-	if f := fs.face('\U000f0001', styleRegular); f != nil {
+	// mean something different in each font. The system monospace font may be
+	// a Nerd Font, which is listed and so may draw them.
+	if fs.resolve('\U000f0001', styleRegular) != nil {
+		t.Log("a listed font has the private use character; skipping that check")
+	} else if f := fs.face('\U000f0001', styleRegular); f != nil {
 		t.Error("expected no face for an unlisted private use character")
 	}
 	// Bold falls back to the regular face, made bold.

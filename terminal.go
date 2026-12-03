@@ -18,7 +18,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 	"github.com/charmbracelet/x/xpty"
 )
 
@@ -27,7 +27,7 @@ import (
 type Terminal struct {
 	// pty and cmd are nil when the shell could not be started.
 	pty xpty.Pty
-	emu *vt.SafeEmulator
+	emu *cvt.SafeEmulator
 	cmd *exec.Cmd
 
 	// lastOutput is when the shell last wrote, in Unix nanoseconds.
@@ -99,7 +99,7 @@ func StartTerminal(ctx context.Context, shell Shell, cols, rows int) (*Terminal,
 
 // newTerminal returns a terminal emulator of the given size without a shell.
 func newTerminal(cols, rows int) *Terminal {
-	t := &Terminal{emu: vt.NewSafeEmulator(cols, rows), lastInput: time.Now()}
+	t := &Terminal{emu: cvt.NewSafeEmulator(cols, rows), lastInput: time.Now()}
 	t.registerHandlers()
 	return t
 }
@@ -335,7 +335,7 @@ func (t *Terminal) registerHandlers() {
 
 // screenIndex is the index of the emulator's active screen: 0 for the main
 // one, 1 for the alternate one.
-func screenIndex(emu *vt.Emulator) int {
+func screenIndex(emu *cvt.Emulator) int {
 	if emu.IsAltScreen() {
 		return 1
 	}

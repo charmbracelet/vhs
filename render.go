@@ -14,7 +14,7 @@ import (
 
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
@@ -177,7 +177,7 @@ type cellDraw struct {
 type cursorState struct {
 	visible bool
 	pos     uv.Position
-	style   vt.CursorStyle
+	style   cvt.CursorStyle
 }
 
 // Frame renders the terminal into its two layers, the text and the cursor.
@@ -285,7 +285,7 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 		writeInt(cur.pos.Y)
 		writeInt(int(cur.style))
 		// A block cursor draws the character under it.
-		if c := buf.CellAt(cur.pos.X, cur.pos.Y); c != nil && cur.style == vt.CursorBlock {
+		if c := buf.CellAt(cur.pos.X, cur.pos.Y); c != nil && cur.style == cvt.CursorBlock {
 			_, _ = h.WriteString(c.Content)
 			writeInt(c.Width)
 			_, _ = h.Write([]byte{c.Style.Attrs})
@@ -683,9 +683,9 @@ func (r *Renderer) drawCursor(dst *image.RGBA, buf uv.ScreenBuffer, cur cursorSt
 	rect := r.cellRect(cur.pos.X, cur.pos.Y, width)
 	cc := toRGBA(r.cursor)
 	switch cur.style {
-	case vt.CursorUnderline:
+	case cvt.CursorUnderline:
 		fill(dst, image.Rect(rect.Min.X, rect.Max.Y-r.lineW, rect.Max.X, rect.Max.Y), cc)
-	case vt.CursorBar:
+	case cvt.CursorBar:
 		fill(dst, image.Rect(rect.Min.X, rect.Min.Y, rect.Min.X+r.lineW, rect.Max.Y), cc)
 	default:
 		fill(dst, rect, cc)
