@@ -1,5 +1,14 @@
 # VHS
 
+> [!WARNING]
+>
+> This module path is deprecated and will not receive further updates. Use
+> [`charm.land/vhs/v2`](https://pkg.go.dev/charm.land/vhs/v2) instead:
+>
+> ```bash
+> go install charm.land/vhs/v2@latest
+> ```
+
 <p>
   <img src="https://user-images.githubusercontent.com/42545625/198402537-12ca2f6c-0779-4eb8-a67c-8db9cb3df13c.png#gh-dark-mode-only" width="500" />
   <img src="https://user-images.githubusercontent.com/42545625/198402542-a305f669-a05a-4d91-b18b-ca76e72b655a.png#gh-light-mode-only" width="500" />

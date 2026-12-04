@@ -1,3 +1,4 @@
+// Deprecated: use charm.land/vhs/v2 instead.
 module github.com/charmbracelet/vhs
 
 go 1.26.7
