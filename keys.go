@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode"
 
-	uv "github.com/charmbracelet/ultraviolet"
 	"charm.land/cvt"
+	uv "github.com/charmbracelet/ultraviolet"
 )
 
 // Named keys used by tape commands.

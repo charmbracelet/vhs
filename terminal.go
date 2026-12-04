@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"charm.land/cvt"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-	"charm.land/cvt"
 	"github.com/charmbracelet/x/xpty"
 )
 
