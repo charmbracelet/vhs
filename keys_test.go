@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/vt"
+	"charm.land/cvt"
 )
 
 func TestCtrlKey(t *testing.T) {
@@ -16,11 +16,11 @@ func TestCtrlKey(t *testing.T) {
 		{"c", uv.KeyPressEvent{Code: 'c', Mod: uv.ModCtrl}, true},
 		{"C", uv.KeyPressEvent{Code: 'c', Mod: uv.ModCtrl | uv.ModShift}, true},
 		{"Shift Alt C", uv.KeyPressEvent{Code: 'c', Mod: uv.ModCtrl | uv.ModShift | uv.ModAlt}, true},
-		{"Alt Left", uv.KeyPressEvent{Code: vt.KeyLeft, Mod: uv.ModCtrl | uv.ModAlt}, true},
-		{"Enter", uv.KeyPressEvent{Code: vt.KeyEnter, Mod: uv.ModCtrl}, true},
-		{"Space", uv.KeyPressEvent{Code: vt.KeySpace, Mod: uv.ModCtrl}, true},
-		{"Backspace", uv.KeyPressEvent{Code: vt.KeyBackspace, Mod: uv.ModCtrl}, true},
-		{"@", uv.KeyPressEvent{Code: vt.KeySpace, Mod: uv.ModCtrl}, true},
+		{"Alt Left", uv.KeyPressEvent{Code: cvt.KeyLeft, Mod: uv.ModCtrl | uv.ModAlt}, true},
+		{"Enter", uv.KeyPressEvent{Code: cvt.KeyEnter, Mod: uv.ModCtrl}, true},
+		{"Space", uv.KeyPressEvent{Code: cvt.KeySpace, Mod: uv.ModCtrl}, true},
+		{"Backspace", uv.KeyPressEvent{Code: cvt.KeyBackspace, Mod: uv.ModCtrl}, true},
+		{"@", uv.KeyPressEvent{Code: cvt.KeySpace, Mod: uv.ModCtrl}, true},
 		{"-", uv.KeyPressEvent{Code: '_', Mod: uv.ModCtrl}, true},
 		{"[", uv.KeyPressEvent{Code: '[', Mod: uv.ModCtrl}, true},
 		{"Shift", uv.KeyPressEvent{Mod: uv.ModCtrl}, false},
@@ -47,7 +47,7 @@ func TestRuneKey(t *testing.T) {
 		{'.', uv.ModAlt, uv.KeyPressEvent{Code: '.', Text: ".", Mod: uv.ModAlt}},
 		{'é', 0, uv.KeyPressEvent{Code: 'é', Text: "é"}},
 		{'\n', 0, keyEnter},
-		{'\t', uv.ModShift, uv.KeyPressEvent{Code: vt.KeyTab, Mod: uv.ModShift}},
+		{'\t', uv.ModShift, uv.KeyPressEvent{Code: cvt.KeyTab, Mod: uv.ModShift}},
 		{'↑', 0, keyUp},
 	}
 	for _, tt := range tests {

@@ -289,8 +289,8 @@ func init() {
 	rootCmd.CompletionOptions.HiddenDefaultCmd = true
 
 	if len(CommitSHA) >= 7 { //nolint:mnd
-		vt := rootCmd.VersionTemplate()
-		rootCmd.SetVersionTemplate(vt[:len(vt)-1] + " (" + CommitSHA[0:7] + ")\n")
+		cvt := rootCmd.VersionTemplate()
+		rootCmd.SetVersionTemplate(cvt[:len(cvt)-1] + " (" + CommitSHA[0:7] + ")\n")
 	}
 	if Version == "" {
 		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Sum != "" {
