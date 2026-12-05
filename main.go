@@ -44,6 +44,13 @@ var (
 		Args:          cobra.MaximumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true, // we print our own errors
+		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			// Fall back to file paths when no subcommand matches.
+			return nil, cobra.ShellCompDirectiveDefault
+		},
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
 			log.SetFlags(0)
 			if quietFlag {
