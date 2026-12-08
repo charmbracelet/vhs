@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	_ "embed"
 	"errors"
@@ -44,6 +45,12 @@ var (
 		Args:          cobra.MaximumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true, // we print our own errors
+		ValidArgsFunction: func(_ *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			return completeTapes(toComplete)
+		},
 		PersistentPreRun: func(_ *cobra.Command, _ []string) {
 			log.SetFlags(0)
 			if quietFlag {
@@ -250,6 +257,29 @@ func replaceOutputs(o *VideoOutputs, outputs []string) {
 			o.MP4 = output
 		}
 	}
+}
+
+// completeTapes lists the tape files and directories matching toComplete.
+// Shells skip their own file completion as soon as a subcommand matches, so
+// tapes are listed here to always show up next to the subcommands.
+func completeTapes(toComplete string) ([]string, cobra.ShellCompDirective) {
+	directive := cobra.ShellCompDirectiveNoFileComp
+	dir, typed := filepath.Split(toComplete)
+	entries, _ := os.ReadDir(cmp.Or(dir, "."))
+	var completions []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, typed) || (typed == "" && strings.HasPrefix(name, ".")) {
+			continue
+		}
+		if filepath.Ext(name) == extension {
+			completions = append(completions, dir+name)
+		} else if info, err := os.Stat(dir + name); err == nil && info.IsDir() {
+			completions = append(completions, dir+name+string(filepath.Separator))
+			directive |= cobra.ShellCompDirectiveNoSpace
+		}
+	}
+	return completions, directive
 }
 
 func main() {
