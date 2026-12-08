@@ -5,6 +5,8 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
 jobs:
   nightly:
     uses: charmbracelet/meta/.github/workflows/nightly.yml@main
