@@ -45,7 +45,7 @@ func TestRootTapeCompletion(t *testing.T) {
 		want      []string
 		directive cobra.ShellCompDirective
 	}{
-		{name: "empty", args: []string{""}, want: []string{"help", "new", "record", "examples/", "rec.tape"}, directive: noFile | cobra.ShellCompDirectiveNoSpace},
+		{name: "empty", args: []string{""}, want: []string{"help", "new", "record", "examples" + string(filepath.Separator), "rec.tape"}, directive: noFile | cobra.ShellCompDirectiveNoSpace},
 		{name: "subcommand prefix", args: []string{"r"}, want: []string{"record", "rec.tape"}, directive: noFile},
 		{name: "directory", args: []string{"examples/"}, want: []string{"examples/demo.tape"}, directive: noFile},
 		{name: "hidden", args: []string{".h"}, want: []string{".hidden.tape"}, directive: noFile},
