@@ -101,6 +101,33 @@ func TestFitGridLikeXterm(t *testing.T) {
 	}
 }
 
+func TestSetupExplicitGridWithoutPadding(t *testing.T) {
+	v := New()
+	t.Cleanup(func() { _ = v.Cleanup() })
+	v.term = newTerminal(80, 24)
+	t.Cleanup(func() { _ = v.term.Close() })
+	style := v.Options.Video.Style
+	style.Columns, style.Rows, style.Padding = 80, 24, 0
+	v.Options.FontSize = 12
+	probe := newTestRenderer(t, *v.Options)
+	cellW, cellH := probe.CellSize()
+	_ = probe.Close()
+	if err := v.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = v.renderer.Close() })
+	if cols, rows := v.term.Size(); cols != style.Columns || rows != style.Rows {
+		t.Fatalf("expected %dx%d cells, got %dx%d", style.Columns, style.Rows, cols, rows)
+	}
+	wantW, wantH := style.Columns*cellW, style.Rows*cellH
+	if style.Width != wantW || style.Height != wantH {
+		t.Errorf("expected a %dx%d output, got %dx%d", wantW, wantH, style.Width, style.Height)
+	}
+	if v.renderer.width != wantW || v.renderer.height != wantH {
+		t.Errorf("expected a %dx%d viewport, got %dx%d", wantW, wantH, v.renderer.width, v.renderer.height)
+	}
+}
+
 func TestEvaluateGIF(t *testing.T) {
 	requireE2E(t)
 
