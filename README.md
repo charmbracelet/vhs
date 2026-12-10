@@ -317,6 +317,16 @@ Set the font family with the `Set FontFamily "<font>"` command
 Set FontFamily "Monoflow"
 ```
 
+On Linux, VHS also looks for fonts under `fonts/` in each directory listed in
+`XDG_DATA_DIRS`. If your package manager installs fonts into
+`$CONDA_PREFIX/fonts`, add the prefix (not the `fonts/` directory) for one run:
+
+```bash
+XDG_DATA_DIRS="$CONDA_PREFIX${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}" vhs demo.tape
+```
+
+Use the installed font's family name in `Set FontFamily`, not its filename.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://stuff.charm.sh/vhs/examples/font-family.gif">
   <source media="(prefers-color-scheme: light)" srcset="https://stuff.charm.sh/vhs/examples/font-family.gif">
