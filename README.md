@@ -157,6 +157,11 @@ scoop install vhs
 
 VHS has the ability to generate tape files from your terminal actions!
 
+The generated tape captures keystrokes and pauses, not the terminal output you
+saw. When you render it, VHS replays the actions in a new shell session, so
+commands run again and may produce different output if files, tools, or settings
+have changed.
+
 To record to a tape file, run:
 
 ```bash
