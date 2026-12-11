@@ -9,7 +9,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -81,6 +83,61 @@ func DefaultVideoOptions() VideoOptions {
 
 func marginFillIsColor(marginFill string) bool {
 	return strings.HasPrefix(marginFill, "#")
+}
+
+// exportFrames keeps an existing empty output directory intact and never
+// replaces files. Link the frames when possible to avoid copying on the same
+// filesystem.
+func exportFrames(input, output string) error {
+	output = filepath.Clean(output)
+	frames, err := os.ReadDir(input)
+	if err != nil {
+		return fmt.Errorf("read recorded frames: %w", err)
+	}
+
+	entries, err := os.ReadDir(output)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		if err := os.Mkdir(output, 0o700); err != nil {
+			return fmt.Errorf("create output directory: %w", err)
+		}
+	case err != nil:
+		return fmt.Errorf("read output directory: %w", err)
+	case len(entries) > 0:
+		return errors.New("output directory is not empty")
+	}
+
+	for _, frame := range frames {
+		name := frame.Name()
+		// Screenshots taken while hidden are not part of the frame sequence.
+		if strings.HasPrefix(name, "frame-hidden-") && strings.HasSuffix(name, ".png") {
+			continue
+		}
+		src, dst := filepath.Join(input, name), filepath.Join(output, name)
+		if err := os.Link(src, dst); err != nil {
+			if err := copyFrame(src, dst); err != nil {
+				return fmt.Errorf("export %q: %w", name, err)
+			}
+		}
+	}
+	return nil
+}
+
+func copyFrame(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return fmt.Errorf("open recorded frame: %w", err)
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf("create frame: %w", err)
+	}
+	_, err = io.Copy(out, in)
+	if err := errors.Join(err, out.Close()); err != nil {
+		return fmt.Errorf("write frame: %w", err)
+	}
+	return nil
 }
 
 // makeMedia takes a list of images (as frames) and converts them to a GIF/WebM/MP4.
