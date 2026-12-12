@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	imagegif "image/gif"
+	"image/png"
 	"io"
 	"os"
 	"os/exec"
@@ -80,6 +81,37 @@ func TestEvaluateRowsColumns(t *testing.T) {
 	}
 	if cfg.Width != style.Width || cfg.Height != style.Height {
 		t.Fatalf("expected a %dx%d GIF, got %dx%d", style.Width, style.Height, cfg.Width, cfg.Height)
+	}
+}
+
+func TestEvaluateOddVideoWithoutMarginFill(t *testing.T) {
+	requireE2E(t)
+	t.Chdir(t.TempDir())
+	const tape = `Output odd.mp4
+Output odd.webm
+Set Shell bash
+Set Width 321
+Set Height 175
+Set Padding 0
+Set MarginFill ""
+Sleep 300ms
+`
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+	for _, path := range []string{"odd.mp4", "odd.webm"} {
+		frame, err := exec.CommandContext(t.Context(), "ffmpeg", "-v", "error", "-i", path,
+			"-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-").Output()
+		if err != nil {
+			t.Fatalf("decoding %s: %v", path, err)
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(frame))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 322 || cfg.Height != 176 {
+			t.Errorf("%s: got %dx%d, want 322x176", path, cfg.Width, cfg.Height)
+		}
 	}
 }
 
