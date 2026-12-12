@@ -202,6 +202,19 @@ func (vhs *VHS) Setup() error {
 		return fmt.Errorf("could not fit the terminal in %dx%d pixels", width, height)
 	}
 	cols, rows := fitGrid(width, height, cellW, cellH)
+	if padding == 0 {
+		// An explicit grid with no padding doesn't need ttyd's spare viewport space.
+		if style.Columns > 0 {
+			cols = style.Columns
+			width = cols * cellW
+			style.Width = width + double(margin)
+		}
+		if style.Rows > 0 {
+			rows = style.Rows
+			height = rows * cellH
+			style.Height = height + double(margin) + bar
+		}
+	}
 
 	renderer.SetSize(width, height, cols, rows)
 	if err := vhs.term.Resize(cols, rows); err != nil {

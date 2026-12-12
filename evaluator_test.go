@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	imagegif "image/gif"
+	"image/png"
 	"io"
 	"os"
 	"os/exec"
@@ -83,6 +84,37 @@ func TestEvaluateRowsColumns(t *testing.T) {
 	}
 }
 
+func TestEvaluateOddVideoWithoutMarginFill(t *testing.T) {
+	requireE2E(t)
+	t.Chdir(t.TempDir())
+	const tape = `Output odd.mp4
+Output odd.webm
+Set Shell bash
+Set Width 321
+Set Height 175
+Set Padding 0
+Set MarginFill ""
+Sleep 300ms
+`
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+	for _, path := range []string{"odd.mp4", "odd.webm"} {
+		frame, err := exec.CommandContext(t.Context(), "ffmpeg", "-v", "error", "-i", path,
+			"-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-").Output()
+		if err != nil {
+			t.Fatalf("decoding %s: %v", path, err)
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(frame))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 322 || cfg.Height != 176 {
+			t.Errorf("%s: got %dx%d, want 322x176", path, cfg.Width, cfg.Height)
+		}
+	}
+}
+
 func TestFitGridLikeXterm(t *testing.T) {
 	// Liberation Mono at 22px in the default 1200x600 video: xterm.js fit
 	// 81 columns and 18 rows of 13x25 cells.
@@ -98,6 +130,33 @@ func TestFitGridLikeXterm(t *testing.T) {
 	}
 	if style.Width != 1582 || style.Height != 682 {
 		t.Fatalf("expected 1582x682, got %dx%d", style.Width, style.Height)
+	}
+}
+
+func TestSetupExplicitGridWithoutPadding(t *testing.T) {
+	v := New()
+	t.Cleanup(func() { _ = v.Cleanup() })
+	v.term = newTerminal(80, 24)
+	t.Cleanup(func() { _ = v.term.Close() })
+	style := v.Options.Video.Style
+	style.Columns, style.Rows, style.Padding = 80, 24, 0
+	v.Options.FontSize = 12
+	probe := newTestRenderer(t, *v.Options)
+	cellW, cellH := probe.CellSize()
+	_ = probe.Close()
+	if err := v.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = v.renderer.Close() })
+	if cols, rows := v.term.Size(); cols != style.Columns || rows != style.Rows {
+		t.Fatalf("expected %dx%d cells, got %dx%d", style.Columns, style.Rows, cols, rows)
+	}
+	wantW, wantH := style.Columns*cellW, style.Rows*cellH
+	if style.Width != wantW || style.Height != wantH {
+		t.Errorf("expected a %dx%d output, got %dx%d", wantW, wantH, style.Width, style.Height)
+	}
+	if v.renderer.width != wantW || v.renderer.height != wantH {
+		t.Errorf("expected a %dx%d viewport, got %dx%d", wantW, wantH, v.renderer.width, v.renderer.height)
 	}
 }
 
