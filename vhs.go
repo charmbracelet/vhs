@@ -526,7 +526,7 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 		}
 		var text, cursor *encodedLayer
 		counter, hiddenCounter := 0, 0
-		start := time.Now()
+		clock := newFrameClock(time.Now(), interval)
 		for {
 			select {
 			case <-ctx.Done():
@@ -548,16 +548,28 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				close(ch)
 				return
 
-			case <-time.After(interval - time.Since(start)):
-				// record last attempt
-				start = time.Now()
+			case <-time.After(time.Until(clock.due())):
+				start := time.Now()
 
 				vhs.mutex.Lock()
 				recording, capture := vhs.recording, vhs.Options.Screenshot.frameCapture
 				vhs.mutex.Unlock()
+				repeat := clock.tick(start, recording)
 				// While hidden, a frame is only drawn for a screenshot.
 				if !recording && !capture {
 					continue
+				}
+
+				// The screen showed the last frame through the frames missed
+				// while this one waited: repeat it for them.
+				for range repeat {
+					counter++
+					n, text, cursor := counter, text, cursor
+					wg.Go(func() {
+						if err := writeFrame(vhs.Options.Video.Input, n, text, cursor, false); err != nil {
+							ch <- err
+						}
+					})
 				}
 
 				t, c := vhs.renderer.Frame(vhs.term, start)
