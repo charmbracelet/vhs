@@ -19,8 +19,8 @@ func TestReplaceOutputs(t *testing.T) {
 	if o != tape {
 		t.Fatalf("expected the tape's outputs without -o, got %+v", o)
 	}
-	replaceOutputs(&o, []string{"flag.mp4"})
-	if want := (VideoOutputs{MP4: "flag.mp4"}); o != want {
+	replaceOutputs(&o, []string{"flag.mp4", "flag-frames/"})
+	if want := (VideoOutputs{MP4: "flag.mp4", Frames: "flag-frames/"}); o != want {
 		t.Fatalf("expected %+v, got %+v", want, o)
 	}
 }

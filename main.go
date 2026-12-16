@@ -94,8 +94,8 @@ var (
 			}
 
 			for _, output := range *outputs {
-				if !slices.Contains([]string{gif, webm, mp4}, filepath.Ext(output)) {
-					return fmt.Errorf("unsupported output %q: -o takes .gif, .webm and .mp4 files", output)
+				if !slices.Contains([]string{gif, webm, mp4, framesOutput}, outputKind(output)) {
+					return fmt.Errorf("unsupported output %q: -o takes .gif, .webm, .mp4, or a frame directory ending in /", output)
 				}
 			}
 
@@ -240,6 +240,16 @@ var (
 	}
 )
 
+// framesOutput identifies a directory explicitly requested for a PNG sequence.
+const framesOutput = "/"
+
+func outputKind(path string) string {
+	if strings.HasSuffix(path, framesOutput) {
+		return framesOutput
+	}
+	return filepath.Ext(path)
+}
+
 // replaceOutputs replaces the video outputs of a tape with the ones given
 // with -o, if any.
 func replaceOutputs(o *VideoOutputs, outputs []string) {
@@ -248,13 +258,15 @@ func replaceOutputs(o *VideoOutputs, outputs []string) {
 	}
 	*o = VideoOutputs{}
 	for _, output := range outputs {
-		switch filepath.Ext(output) {
+		switch outputKind(output) {
 		case gif:
 			o.GIF = output
 		case webm:
 			o.WebM = output
 		case mp4:
 			o.MP4 = output
+		case framesOutput:
+			o.Frames = output
 		}
 	}
 }
@@ -299,7 +311,7 @@ func init() {
 	rootCmd.Flags().BoolVarP(&publishFlag, "publish", "p", false, "publish your GIF to vhs.charm.sh and get a shareable URL")
 	rootCmd.PersistentFlags().BoolVarP(&quietFlag, "quiet", "q", false, "quiet do not log messages. If publish flag is provided, it will log shareable URL")
 
-	outputs = rootCmd.Flags().StringSliceP("output", "o", []string{}, "file name(s) of video output")
+	outputs = rootCmd.Flags().StringSliceP("output", "o", []string{}, "output video files or a frame directory ending in /")
 	themesCmd.Flags().BoolVar(&markdown, "markdown", false, "output as markdown")
 	_ = themesCmd.Flags().MarkHidden("markdown")
 	recordShell := filepath.Base(os.Getenv("SHELL"))
