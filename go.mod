@@ -3,7 +3,7 @@ module charm.land/vhs/v2
 go 1.26.11
 
 require (
-	charm.land/cvt v1.0.0
+	charm.land/cvt v1.0.1
 	github.com/agnivade/levenshtein v1.2.1
 	github.com/atotto/clipboard v0.1.4
 	github.com/caarlos0/env/v11 v11.4.1
@@ -14,7 +14,7 @@ require (
 	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
 	github.com/charmbracelet/vhs v0.12.1
 	github.com/charmbracelet/wish v1.4.7
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/charmbracelet/x/xpty v0.1.5-0.20261102080350-f4c583c3c1e4
 	github.com/creack/pty v1.1.24
 	github.com/go-text/typesetting v0.3.5
