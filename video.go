@@ -58,6 +58,7 @@ type VideoOptions struct {
 	MaxColors     int
 	Output        VideoOutputs
 	StartingFrame int
+	NumFrames     int
 	Style         *StyleOptions
 }
 
@@ -128,6 +129,9 @@ func buildFFopts(opts VideoOptions, targetFile string) []string {
 	}
 
 	args := append(streamBuilder.Build(), filterBuilder.Build()...)
+	if opts.NumFrames > 0 {
+		args = append(args, "-vframes", fmt.Sprint(opts.NumFrames))
+	}
 	return append(args, targetFile)
 }
 

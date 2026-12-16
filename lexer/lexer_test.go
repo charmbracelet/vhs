@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/charmbracelet/vhs/token"
+	"charm.land/vhs/v2/token"
 )
 
 func TestNextToken(t *testing.T) {

@@ -12,8 +12,8 @@ import (
 
 	"github.com/atotto/clipboard"
 	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/vhs/parser"
-	"github.com/charmbracelet/vhs/token"
+	"charm.land/vhs/v2/parser"
+	"charm.land/vhs/v2/token"
 )
 
 // Execute executes a command on a running instance of vhs.
@@ -72,6 +72,7 @@ var CommandFuncs = map[parser.CommandType]CommandFunc{
 	token.PASTE:       ExecutePaste,
 	token.ENV:         ExecuteEnv,
 	token.WAIT:        ExecuteWait,
+	token.SPLIT:       ExecuteSplit,
 }
 
 // ExecuteNoop is a no-op command that does nothing.
@@ -313,6 +314,12 @@ func ExecuteOutput(c parser.Command, v *VHS) error {
 		v.Options.Video.Output.GIF = c.Args
 	}
 
+	return nil
+}
+
+// ExecuteSplit records a video segment up to the current point.
+func ExecuteSplit(c parser.Command, v *VHS) error {
+	v.Split(c.Args)
 	return nil
 }
 

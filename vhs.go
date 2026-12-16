@@ -20,6 +20,13 @@ import (
 	"time"
 )
 
+// VideoSegment represents a segment of recording emitted via Split.
+type VideoSegment struct {
+	Path       string
+	StartFrame int
+	EndFrame   int
+}
+
 // VHS is the object that controls the setup.
 type VHS struct {
 	Options        *Options
@@ -30,6 +37,9 @@ type VHS struct {
 	started        bool
 	recording      bool
 	totalFrames    int
+	currentFrame   int
+	lastSplitFrame int
+	segments       []VideoSegment
 	close          func() error
 	widthExplicit  bool
 	heightExplicit bool
@@ -349,6 +359,21 @@ func (vhs *VHS) Cleanup() error {
 
 // Render starts rendering the individual frames into a video.
 func (vhs *VHS) Render(ctx context.Context) error {
+	var cmds []*exec.Cmd //nolint:prealloc
+
+	// Render segments if any
+	for _, seg := range vhs.segments {
+		segOpts := vhs.Options.Video
+		segOpts.StartingFrame = seg.StartFrame
+		segOpts.NumFrames = seg.EndFrame - seg.StartFrame + 1
+		if filepath.Ext(seg.Path) == gif {
+			segOpts.Output.GIF = seg.Path
+			cmds = append(cmds, MakeGIF(ctx, segOpts)...)
+		} else {
+			cmds = append(cmds, makeMedia(ctx, segOpts, seg.Path))
+		}
+	}
+
 	// Apply Loop Offset by modifying frame sequence
 	if err := vhs.ApplyLoopOffset(); err != nil {
 		return err
@@ -359,7 +384,6 @@ func (vhs *VHS) Render(ctx context.Context) error {
 	debug.FreeOSMemory()
 
 	// Generate the video(s) with the frames.
-	var cmds []*exec.Cmd //nolint:prealloc
 	cmds = append(cmds, MakeGIF(ctx, vhs.Options.Video)...)
 	// The GIF palette is made next to the frames, which can be kept: it
 	// isn't one of them.
@@ -380,6 +404,23 @@ func (vhs *VHS) Render(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// Split records a video segment up to the current point.
+func (vhs *VHS) Split(path string) {
+	vhs.mutex.Lock()
+	defer vhs.mutex.Unlock()
+
+	start := vhs.lastSplitFrame + vhs.Options.Video.StartingFrame
+	end := vhs.currentFrame
+	if end >= start {
+		vhs.segments = append(vhs.segments, VideoSegment{
+			Path:       path,
+			StartFrame: start,
+			EndFrame:   end,
+		})
+		vhs.lastSplitFrame = end - vhs.Options.Video.StartingFrame + 1
+	}
 }
 
 // ApplyLoopOffset by modifying frame sequence.
@@ -572,6 +613,9 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				if recording {
 					counter++
 					shot.frame = counter
+					vhs.mutex.Lock()
+					vhs.currentFrame = counter
+					vhs.mutex.Unlock()
 				} else {
 					hiddenCounter++
 					shot.frame = hiddenCounter

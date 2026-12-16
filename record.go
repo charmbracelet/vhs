@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/vhs/token"
+	"charm.land/vhs/v2/token"
 	"github.com/creack/pty"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
