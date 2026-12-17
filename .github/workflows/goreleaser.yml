@@ -7,6 +7,8 @@ on:
     tags:
       - v*.*.*
 
+permissions:
+  contents: read
 concurrency:
   group: goreleaser
   cancel-in-progress: true
