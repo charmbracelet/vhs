@@ -434,8 +434,17 @@ Type@500ms "500ms delay per character"
 
 #### Set Theme
 
-Set the theme of the terminal with the `Set Theme` command. The theme value
-should be a JSON string with the base 16 colors and foreground + background.
+Set the theme of the terminal with the `Set Theme` command. A JSON theme
+can define all of its colors or override just the colors you want to change.
+ANSI palette colors, foreground, background, and cursor colors omitted from a
+JSON theme use xterm.js defaults, not the colors of the previous theme. For
+example, set only the background:
+
+```tape
+Set Theme { "background": "#29283b" }
+```
+
+Here is a complete theme:
 
 ```tape
 Set Theme { "name": "Whimsy", "black": "#535178", "red": "#ef6487", "green": "#5eca89", "yellow": "#fdd877", "blue": "#65aef7", "magenta": "#aa7ff0", "cyan": "#43c1be", "white": "#ffffff", "brightBlack": "#535178", "brightRed": "#ef6487", "brightGreen": "#5eca89", "brightYellow": "#fdd877", "brightBlue": "#65aef7", "brightMagenta": "#aa7ff0", "brightCyan": "#43c1be", "brightWhite": "#ffffff", "background": "#29283b", "foreground": "#b3b0d6", "selection": "#3d3c58", "cursor": "#b3b0d6" }
