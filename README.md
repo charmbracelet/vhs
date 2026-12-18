@@ -164,8 +164,13 @@ vhs record > cassette.tape
 ```
 
 Perform any actions you want and then `exit` the terminal session to stop
-recording. You may want to manually edit the generated `.tape` file to add
-settings or modify actions. Then, you can generate the GIF:
+recording. The tape saves your keystrokes and pauses, not the text printed by
+your commands. When you render the tape, VHS replays those keystrokes in a new
+shell, so the commands run again. Make sure any files or tools they need are
+available when you render.
+
+You can edit the generated `.tape` file to add settings or modify actions before
+generating the GIF:
 
 ```bash
 vhs cassette.tape
