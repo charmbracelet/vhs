@@ -241,3 +241,59 @@ func TestEvaluateScreenshotWhileHidden(t *testing.T) {
 		t.Fatalf("expected no hidden frames among the saved frames, found %v", hidden)
 	}
 }
+
+func TestEvaluateFrames(t *testing.T) {
+	requireE2E(t)
+	for _, dirState := range []string{"missing", "empty", "nonempty"} {
+		t.Run(dirState, func(t *testing.T) {
+			frames := filepath.Join(t.TempDir(), "frames")
+			keep := filepath.Join(frames, "keep.txt")
+			var originalDir os.FileInfo
+			if dirState != "missing" {
+				if err := os.Mkdir(frames, 0o750); err != nil {
+					t.Fatal(err)
+				}
+				var err error
+				originalDir, err = os.Stat(frames)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if dirState == "nonempty" {
+				if err := os.WriteFile(keep, []byte("preserve me"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tape := fmt.Sprintf("Output %q\nSet Shell bash\nSet Width 320\nSet Height 200\nSet Framerate 5\nType hello\nSleep 500ms\n", filepath.ToSlash(frames)+"/")
+			errs := Evaluate(context.Background(), tape, io.Discard)
+			entries, err := os.ReadDir(frames)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if originalDir != nil {
+				currentDir, err := os.Stat(frames)
+				if err != nil || !os.SameFile(originalDir, currentDir) {
+					t.Fatalf("existing output directory was replaced: %v", err)
+				}
+			}
+			if dirState == "nonempty" {
+				if len(errs) != 1 || !strings.Contains(errs[0].Error(), "not empty") {
+					t.Fatalf("expected nonempty output error, got %v", errs)
+				}
+				data, err := os.ReadFile(keep)
+				if err != nil || string(data) != "preserve me" || len(entries) != 1 {
+					t.Fatalf("existing directory changed: %v, %q, %v", entries, data, err)
+				}
+				return
+			}
+			if len(errs) != 0 || len(entries) == 0 {
+				t.Fatalf("expected exported frames, got entries %v and errors %v", entries, errs)
+			}
+			for _, entry := range entries {
+				if entry.IsDir() || !strings.HasPrefix(entry.Name(), "frame-") || !strings.HasSuffix(entry.Name(), ".png") {
+					t.Fatalf("unexpected output entry %q", entry.Name())
+				}
+			}
+		})
+	}
+}
