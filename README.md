@@ -532,12 +532,13 @@ Set PlaybackSpeed 2.0 # Make output 2 times faster
 
 #### Set Loop Offset
 
-Set the offset for when the GIF loop should begin. This allows you to make the
-first frame of the GIF (generally used for previews) more interesting.
+Set where the GIF loop should begin as a percentage of the recording’s frames.
+The `%` suffix is optional. This lets you choose a more interesting first
+frame for GIF previews.
 
 ```tape
-Set LoopOffset 5 # Start the GIF at the 5th frame
-Set LoopOffset 50% # Start the GIF halfway through
+Set LoopOffset 5   # Start 5% into the recording
+Set LoopOffset 50% # Start halfway through the recording
 ```
 
 #### Set Cursor Blink
