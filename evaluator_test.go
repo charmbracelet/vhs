@@ -210,6 +210,30 @@ func TestEvaluateTextOutputSkipsSetup(t *testing.T) {
 	}
 }
 
+func TestEvaluateScreenshotBeforeFirstShow(t *testing.T) {
+	requireE2E(t)
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.png")
+	second := filepath.Join(dir, "second.png")
+	tape := fmt.Sprintf("Output %q\nSet Width 320\nSet Height 200\nSet CursorBlink false\nHide\nSleep 200ms\nScreenshot %q\nType hi\nSleep 200ms\nScreenshot %q\nShow\nSleep 200ms\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")), filepath.ToSlash(first), filepath.ToSlash(second))
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 0 {
+		t.Fatalf("Evaluate failed: %v", errs)
+	}
+
+	before, err := os.ReadFile(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(before, after) {
+		t.Fatal("expected screenshots from before and after typing hi")
+	}
+}
+
 func TestEvaluateScreenshotWhileHidden(t *testing.T) {
 	requireE2E(t)
 	dir := t.TempDir()
