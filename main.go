@@ -212,6 +212,9 @@ var (
 			for _, file := range args {
 				b, err := os.ReadFile(file)
 				if err != nil {
+					log.Println(ErrorFileStyle.Render(file))
+					log.Println(err)
+					valid = false
 					continue
 				}
 
