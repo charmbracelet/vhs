@@ -36,6 +36,9 @@ type VHS struct {
 	outputFile     *os.File
 	// stopped is closed when the recording stops.
 	stopped chan struct{}
+	// changedFrames are the recorded frames that look different from the
+	// one before them.
+	changedFrames []int
 }
 
 // Options is the set of options for the setup.
@@ -354,6 +357,17 @@ func (vhs *VHS) Render(ctx context.Context) error {
 		return err
 	}
 
+	// ffmpeg reads the frames from lists, made next to them. The frames can
+	// be kept, and the lists aren't any of them.
+	vhs.Options.Video.FrameCount = vhs.totalFrames
+	if err := writeFrameLists(vhs.Options.Video, vhs.changedFrames); err != nil {
+		return err
+	}
+	defer func() {
+		_ = os.Remove(filepath.Join(vhs.Options.Video.Input, textFrameList))
+		_ = os.Remove(filepath.Join(vhs.Options.Video.Input, cursorFrameList))
+	}()
+
 	// The frames are on disk: give the memory used to record them back to
 	// the system before ffmpeg needs its own.
 	debug.FreeOSMemory()
@@ -525,6 +539,10 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 			return l
 		}
 		var text, cursor *encodedLayer
+		// The layers of the last frame of the video, and the frames of it
+		// that didn't look like the one before.
+		var lastText, lastCursor *encodedLayer
+		var changed []int
 		counter, hiddenCounter := 0, 0
 		start := time.Now()
 		for {
@@ -543,6 +561,7 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 
 				// Save total # of frames for offset calculation
 				vhs.totalFrames = counter
+				vhs.changedFrames = changed
 
 				// Signal caller that we're done recording.
 				close(ch)
@@ -572,6 +591,10 @@ func (vhs *VHS) Record(ctx context.Context) <-chan error {
 				if recording {
 					counter++
 					shot.frame = counter
+					if text != lastText || cursor != lastCursor {
+						changed = append(changed, counter)
+						lastText, lastCursor = text, cursor
+					}
 				} else {
 					hiddenCounter++
 					shot.frame = hiddenCounter
