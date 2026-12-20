@@ -21,28 +21,32 @@ func NewVideoFilterBuilder(videoOpts *VideoOptions) *FilterComplexBuilder {
 	filterCode := strings.Builder{}
 	termWidth, termHeight := calcTermDimensions(*videoOpts.Style)
 
+	// The inputs only hold the frames that differ from the one before, one
+	// second apart for each frame they last (see writeFrameLists): they are
+	// put on the frame rate's clock, composited, and only then repeated to
+	// the frame rate.
 	_, _ = fmt.Fprintf(&filterCode, `
-		[0][1]overlay=format=auto[merged];
-		[merged]scale=%d:%d:force_original_aspect_ratio=1[scaled];
-		[scaled]fps=%d,setpts=PTS/%f[speed];
-		[speed]pad=%d:%d:(ow-iw)/2:(oh-ih)/2:%s[padded];
-		[padded]fillborders=left=%d:right=%d:top=%d:bottom=%d:mode=fixed:color=%s[padded]
+		[0]settb=1/%[1]d,setpts=PTS/%[1]d[text];
+		[1]settb=1/%[1]d,setpts=PTS/%[1]d[cursor];
+		[text][cursor]overlay=format=auto[merged];
+		[merged]scale=%[2]d:%[3]d:force_original_aspect_ratio=1[scaled];
+		[scaled]pad=%[4]d:%[5]d:(ow-iw)/2:(oh-ih)/2:%[6]s[padded];
+		[padded]fillborders=left=%[7]d:right=%[7]d:top=%[7]d:bottom=%[7]d:mode=fixed:color=%[6]s[filled];
+		[filled]fps=%[1]d,trim=end_frame=%[8]d,setpts=PTS/%[9]f[padded]
 		`,
+		videoOpts.Framerate,
+
 		termWidth-double(videoOpts.Style.Padding),
 		termHeight-double(videoOpts.Style.Padding),
-
-		videoOpts.Framerate,
-		videoOpts.PlaybackSpeed,
 
 		termWidth,
 		termHeight,
 		videoOpts.Style.BackgroundColor,
 
 		videoOpts.Style.Padding,
-		videoOpts.Style.Padding,
-		videoOpts.Style.Padding,
-		videoOpts.Style.Padding,
-		videoOpts.Style.BackgroundColor,
+
+		videoOpts.FrameCount,
+		videoOpts.PlaybackSpeed,
 	)
 
 	return &FilterComplexBuilder{

@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -23,6 +24,9 @@ const (
 	// Frames drawn for screenshots while hidden, which the video skips.
 	hiddenTextFrameFormat   = "frame-hidden-text-%05d.png"
 	hiddenCursorFrameFormat = "frame-hidden-cursor-%05d.png"
+	// Lists of the frames ffmpeg reads, one for each layer.
+	textFrameList   = "frame-text.ffconcat"
+	cursorFrameList = "frame-cursor.ffconcat"
 )
 
 const (
@@ -58,7 +62,9 @@ type VideoOptions struct {
 	MaxColors     int
 	Output        VideoOutputs
 	StartingFrame int
-	Style         *StyleOptions
+	// FrameCount is how many frames the video is made of.
+	FrameCount int
+	Style      *StyleOptions
 }
 
 const (
@@ -155,12 +161,8 @@ func videoPipeline(opts VideoOptions) (*StreamBuilder, *FilterComplexBuilder) {
 	// Stream 1: cursor frames
 	streamBuilder.args = append(streamBuilder.args,
 		"-y",
-		"-r", fmt.Sprint(opts.Framerate),
-		"-start_number", fmt.Sprint(opts.StartingFrame),
-		"-i", filepath.Join(opts.Input, textFrameFormat),
-		"-r", fmt.Sprint(opts.Framerate),
-		"-start_number", fmt.Sprint(opts.StartingFrame),
-		"-i", filepath.Join(opts.Input, cursorFrameFormat),
+		"-f", "concat", "-i", filepath.Join(opts.Input, textFrameList),
+		"-f", "concat", "-i", filepath.Join(opts.Input, cursorFrameList),
 	)
 
 	streamBuilder = streamBuilder.
@@ -173,6 +175,48 @@ func videoPipeline(opts VideoOptions) (*StreamBuilder, *FilterComplexBuilder) {
 		WithBorderRadius(streamBuilder.cornerStream).
 		WithMarginFill(streamBuilder.marginStream)
 	return streamBuilder, filterBuilder
+}
+
+// writeFrameLists lists, for each layer, the frames that look different from
+// the one before them and how long each one stays. changed holds their
+// numbers as they were recorded, in order.
+//
+// ffmpeg reads the lists in place of every frame, so it decodes and
+// composites each look of the terminal once, however many frames it lasts.
+// A frame takes one second in a list, which every time base holds exactly;
+// the filters scale that back to the frame rate.
+func writeFrameLists(opts VideoOptions, changed []int) error {
+	// The video starts at StartingFrame and wraps around: that frame comes
+	// first whether or not it differs from the one recorded before it.
+	starts := []int{0}
+	for _, frame := range changed {
+		starts = append(starts, (frame-opts.StartingFrame+opts.FrameCount)%opts.FrameCount)
+	}
+	slices.Sort(starts)
+	starts = slices.Compact(starts)
+
+	for list, format := range map[string]string{textFrameList: textFrameFormat, cursorFrameList: cursorFrameFormat} {
+		var b strings.Builder
+		b.WriteString("ffconcat version 1.0\n")
+		file := "file '" + format + "'\n"
+		for i, start := range starts {
+			_, _ = fmt.Fprintf(&b, file, opts.StartingFrame+start)
+			if i+1 < len(starts) {
+				_, _ = fmt.Fprintf(&b, "duration %d\n", starts[i+1]-start)
+				continue
+			}
+			// The last frame is listed too, so that the video ends on it
+			// whatever ffmpeg makes of the end of a list.
+			if last := opts.FrameCount - 1; last > start {
+				_, _ = fmt.Fprintf(&b, "duration %d\n", last-start)
+				_, _ = fmt.Fprintf(&b, file, opts.StartingFrame+last)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(opts.Input, list), []byte(b.String()), 0o600); err != nil {
+			return fmt.Errorf("error listing frames: %w", err)
+		}
+	}
+	return nil
 }
 
 // MakeGIF takes a list of images (as frames) and converts them to a GIF: one
