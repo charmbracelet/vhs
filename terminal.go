@@ -362,6 +362,7 @@ func (t *Terminal) SetCellSize(w, h int) {
 	t.mu.Lock()
 	t.cellW, t.cellH = w, h
 	t.mu.Unlock()
+	t.emu.SetCellSize(w, h)
 }
 
 // Resize resizes the terminal and its pty.

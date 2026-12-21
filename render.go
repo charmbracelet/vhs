@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"hash/maphash"
 	"image"
 	"image/color"
@@ -276,6 +277,18 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 		writeInt(-1)
 	}
 	r.cells = cells
+
+	// Images from the kitty graphics protocol or sixel.
+	var images []cvt.ImagePlacement
+	if offset == 0 {
+		images = t.emu.Images()
+	}
+	for _, im := range images {
+		_, _ = h.WriteString(fmt.Sprintf("%p", im.Image))
+		for _, v := range []int{im.Bounds.Min.X, im.Bounds.Min.Y, im.Bounds.Max.X, im.Bounds.Max.Y, im.Offset.X, im.Offset.Y, im.Source.Min.X, im.Source.Min.Y, im.Source.Max.X, im.Source.Max.Y} {
+			writeInt(v)
+		}
+	}
 	textHash := h.Sum64()
 
 	h.Reset()
@@ -301,9 +314,11 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 				draw.Draw(text, r.cellRect(d.x, d.y, d.cell.Width), image.NewUniform(d.bg), image.Point{}, draw.Src)
 			}
 		}
+		r.drawImages(text, images, true)
 		for _, d := range cells {
 			r.drawCell(text, d)
 		}
+		r.drawImages(text, images, false)
 	}
 	if !r.drawn || cursorHash != r.lastCursor {
 		cursor = r.newImage(&r.curPool)
@@ -314,6 +329,19 @@ func (r *Renderer) Frame(t *Terminal, now time.Time) (text, cursor *image.RGBA) 
 	}
 	r.lastText, r.lastCursor, r.drawn = textHash, cursorHash, true
 	return text, cursor
+}
+
+// drawImages draws the images below the text (z < 0) or above it, each
+// scaled from its source rectangle to the cells it covers.
+func (r *Renderer) drawImages(dst *image.RGBA, images []cvt.ImagePlacement, below bool) {
+	for _, im := range images {
+		if (im.Z < 0) != below {
+			continue
+		}
+		minPt := image.Pt(r.origin.X+im.Bounds.Min.X*r.cellW+im.Offset.X, r.origin.Y+im.Bounds.Min.Y*r.cellH+im.Offset.Y)
+		maxPt := image.Pt(r.origin.X+im.Bounds.Max.X*r.cellW, r.origin.Y+im.Bounds.Max.Y*r.cellH)
+		xdraw.CatmullRom.Scale(dst, image.Rectangle{Min: minPt, Max: maxPt}, im.Image, im.Source, draw.Over, nil)
+	}
 }
 
 // cursorState reports where and how the cursor is drawn, if at all.
