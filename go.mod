@@ -3,7 +3,7 @@ module charm.land/vhs/v2
 go 1.26.11
 
 require (
-	charm.land/cvt v1.0.1
+	charm.land/cvt v1.1.0
 	github.com/agnivade/levenshtein v1.2.1
 	github.com/atotto/clipboard v0.1.4
 	github.com/caarlos0/env/v11 v11.4.1
@@ -11,7 +11,7 @@ require (
 	github.com/charmbracelet/keygen v0.5.4
 	github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
 	github.com/charmbracelet/ssh v0.0.0-20250128164007-98fd5ae11894
-	github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4
+	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
 	github.com/charmbracelet/vhs v0.12.1
 	github.com/charmbracelet/wish v1.4.7
 	github.com/charmbracelet/x/ansi v0.12.1

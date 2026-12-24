@@ -160,3 +160,50 @@ func TestTerminalQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestWideCharacterWrapAtRightMargin(t *testing.T) {
+	// Full-width digits are double-width. With 10 columns, five digits fill a
+	// row; the sixth must wrap instead of being dropped (issue #810).
+	term := newTerminal(10, 2)
+	write(t, term, "０１２３４５６")
+	lines := term.Lines()
+	if len(lines) < 2 {
+		t.Fatalf("expected 2 lines, got %v", lines)
+	}
+	line0 := strings.TrimRight(lines[0], " ")
+	line1 := strings.TrimRight(lines[1], " ")
+	if line0 != "０１２３４" {
+		t.Errorf("line 0: got %q, want ０１２３４", line0)
+	}
+	if line1 != "５６" {
+		t.Errorf("line 1: got %q, want ５６", line1)
+	}
+}
+
+func TestWideCharacterStartsInLastColumn(t *testing.T) {
+	// A double-width character that would start in the last column wraps whole.
+	term := newTerminal(4, 2)
+	write(t, term, "abc世x")
+	lines := term.Lines()
+	if len(lines) < 2 {
+		t.Fatalf("expected 2 lines, got %v", lines)
+	}
+	line0 := strings.TrimRight(lines[0], " ")
+	line1 := strings.TrimRight(lines[1], " ")
+	if line0 != "abc" || line1 != "世x" {
+		t.Errorf("got lines %q and %q, want abc and 世x", line0, line1)
+	}
+}
+
+func TestWideCharacterFillsLastTwoColumns(t *testing.T) {
+	// A wide character filling the last two columns leaves pending wrap so the
+	// next character appears on the following row.
+	term := newTerminal(4, 2)
+	write(t, term, "ab世x")
+	lines := term.Lines()
+	line0 := strings.TrimRight(lines[0], " ")
+	line1 := strings.TrimRight(lines[1], " ")
+	if line0 != "ab世" || line1 != "x" {
+		t.Errorf("got lines %q and %q, want ab世 and x", line0, line1)
+	}
+}
