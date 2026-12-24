@@ -107,3 +107,23 @@ func TestInputToTape_RepeatedSleepAfterExit(t *testing.T) {
 		t.Fatalf("want:\n%s\ngot:\n%s\n", want, got)
 	}
 }
+
+func TestInputToTape_EscapeSequences(t *testing.T) {
+	input := "ls\x1b[A\x1b[A\x1b[D\x1b[3~\x1b[5~\x1b:q\rexit"
+	want := `Type "ls"
+Up 2
+Left
+Delete
+PageUp
+Escape
+Type ":q"
+Enter
+`
+	// Map iteration order is random, so convert the input more than once.
+	for range 50 {
+		got := inputToTape(input)
+		if want != got {
+			t.Fatalf("want:\n%s\ngot:\n%s\n", want, got)
+		}
+	}
+}

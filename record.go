@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -127,6 +129,16 @@ var (
 	oscResponse    = regexp.MustCompile(`\x1b\]\d+;rgb:....\/....\/....(\x07|\x1b\\)`)
 )
 
+// escapeSequencesByLength returns the keys of EscapeSequences, longest first.
+//
+// A lone escape is a prefix of the arrow and navigation keys, so it can only be
+// substituted once all the longer sequences are gone.
+func escapeSequencesByLength() []string {
+	return slices.SortedFunc(maps.Keys(EscapeSequences), func(a, b string) int {
+		return len(b) - len(a)
+	})
+}
+
 // inputToTape takes input from a PTY stdin and converts it into a tape file.
 func inputToTape(input string) string {
 	// If the user exited the shell by typing exit don't record this in the
@@ -142,8 +154,8 @@ func inputToTape(input string) string {
 	s = oscResponse.ReplaceAllString(s, "")
 
 	// Substitute escape sequences for commands
-	for sequence, command := range EscapeSequences {
-		s = strings.ReplaceAll(s, sequence, "\n"+command+"\n")
+	for _, sequence := range escapeSequencesByLength() {
+		s = strings.ReplaceAll(s, sequence, "\n"+EscapeSequences[sequence]+"\n")
 	}
 
 	s = strings.ReplaceAll(s, "\n\n", "\n")
