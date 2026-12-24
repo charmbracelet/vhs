@@ -302,11 +302,7 @@ func init() {
 	outputs = rootCmd.Flags().StringSliceP("output", "o", []string{}, "file name(s) of video output")
 	themesCmd.Flags().BoolVar(&markdown, "markdown", false, "output as markdown")
 	_ = themesCmd.Flags().MarkHidden("markdown")
-	recordShell := filepath.Base(os.Getenv("SHELL"))
-	if recordShell == "" {
-		recordShell = defaultShell
-	}
-	recordCmd.Flags().StringVarP(&shell, "shell", "s", recordShell, "shell for recording")
+	recordCmd.Flags().StringVarP(&shell, "shell", "s", defaultRecordShell(), "shell for recording")
 	rootCmd.AddCommand(
 		recordCmd,
 		newCmd,
@@ -330,6 +326,15 @@ func init() {
 		}
 	}
 	rootCmd.Version = Version
+}
+
+// defaultRecordShell returns the shell that record starts without --shell: the
+// user's shell, or the default shell if SHELL is not set.
+func defaultRecordShell() string {
+	if s := os.Getenv("SHELL"); s != "" {
+		return filepath.Base(s)
+	}
+	return defaultShell
 }
 
 // ensureDependencies ensures that all dependencies are correctly installed

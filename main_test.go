@@ -25,6 +25,19 @@ func TestReplaceOutputs(t *testing.T) {
 	}
 }
 
+func TestDefaultRecordShell(t *testing.T) {
+	for env, want := range map[string]string{
+		"":              defaultShell,
+		"zsh":           "zsh",
+		"/usr/bin/fish": "fish",
+	} {
+		t.Setenv("SHELL", env)
+		if got := defaultRecordShell(); got != want {
+			t.Errorf("SHELL=%q: got %q, want %q", env, got, want)
+		}
+	}
+}
+
 func TestRootTapeCompletion(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"rec.tape", "notes.txt", ".hidden.tape", "examples/demo.tape"} {
