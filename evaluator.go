@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/charmbracelet/vhs/lexer"
 	"github.com/charmbracelet/vhs/parser"
@@ -91,17 +92,20 @@ func Evaluate(ctx context.Context, tape string, out io.Writer, opts ...Evaluator
 	// begin executing the commands before we start recording to avoid capturing
 	// any unwanted frames.
 	if cmds[offset].Type == token.HIDE {
-		for i, cmd := range cmds[offset:] {
-			if cmd.Type == token.SHOW {
-				offset += i
-				break
-			}
+		n := slices.IndexFunc(cmds[offset:], func(cmd parser.Command) bool { return cmd.Type == token.SHOW })
+		if n < 0 {
+			// Without a Show, only hide: the rest of the tape is executed
+			// below, where it would otherwise be executed again.
+			n = 1
+		}
+		for _, cmd := range cmds[offset : offset+n] {
 			_, _ = fmt.Fprintln(out, Highlight(cmd, true))
 			err := Execute(cmd, &v)
 			if err != nil {
 				return []error{err}
 			}
 		}
+		offset += n
 	}
 
 	// Begin recording frames as we are now in a recording state.
