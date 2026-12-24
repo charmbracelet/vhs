@@ -241,3 +241,23 @@ func TestEvaluateScreenshotWhileHidden(t *testing.T) {
 		t.Fatalf("expected no hidden frames among the saved frames, found %v", hidden)
 	}
 }
+
+func TestEvaluateHideWithoutShow(t *testing.T) {
+	requireE2E(t)
+	dir := t.TempDir()
+	t.Setenv("VHS_TEST_LOG", filepath.ToSlash(filepath.Join(dir, "log")))
+	tape := fmt.Sprintf("Output %q\nHide\nType 'echo ran >> \"$VHS_TEST_LOG\"'\nEnter\nSleep 500ms\n",
+		filepath.ToSlash(filepath.Join(dir, "output.gif")))
+	// Nothing is shown, so there are no frames to make the GIF from.
+	if errs := Evaluate(context.Background(), tape, io.Discard); len(errs) != 1 {
+		t.Fatalf("expected an error as there are no frames, got %v", errs)
+	}
+
+	b, err := os.ReadFile(os.Getenv("VHS_TEST_LOG"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(b), "ran"); n != 1 {
+		t.Fatalf("expected the tape to be executed once, was executed %d times", n)
+	}
+}
