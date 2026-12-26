@@ -165,6 +165,10 @@ func (l *Lexer) readRegex(endChar byte) string {
 				l.readChar()
 			}
 
+			if l.ch == 0 || isNewLine(l.ch) {
+				break
+			}
+
 			if l.ch == endChar {
 				if backslashCount%2 == 1 {
 					continue

@@ -392,3 +392,80 @@ func TestLexTapeFile(t *testing.T) {
 		}
 	}
 }
+
+func TestReadRegexTrailingBackslash(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected []struct {
+			expectedType    token.Type
+			expectedLiteral string
+		}
+	}{
+		{
+			name:  "single trailing backslash at EOF",
+			input: `/foo\`,
+			expected: []struct {
+				expectedType    token.Type
+				expectedLiteral string
+			}{
+				{token.REGEX, `foo\`},
+				{token.EOF, "\x00"},
+			},
+		},
+		{
+			name:  "double trailing backslash at EOF",
+			input: `/foo\\`,
+			expected: []struct {
+				expectedType    token.Type
+				expectedLiteral string
+			}{
+				{token.REGEX, `foo\\`},
+				{token.EOF, "\x00"},
+			},
+		},
+		{
+			name:  "trailing backslash before LF",
+			input: "Wait /foo\\\nType \"ok\"",
+			expected: []struct {
+				expectedType    token.Type
+				expectedLiteral string
+			}{
+				{token.WAIT, "Wait"},
+				{token.REGEX, `foo\`},
+				{token.TYPE, "Type"},
+				{token.STRING, "ok"},
+				{token.EOF, "\x00"},
+			},
+		},
+		{
+			name:  "trailing backslash before CRLF",
+			input: "Wait /foo\\\r\nType \"ok\"",
+			expected: []struct {
+				expectedType    token.Type
+				expectedLiteral string
+			}{
+				{token.WAIT, "Wait"},
+				{token.REGEX, `foo\`},
+				{token.TYPE, "Type"},
+				{token.STRING, "ok"},
+				{token.EOF, "\x00"},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			l := New(tc.input)
+			for i, tt := range tc.expected {
+				tok := l.NextToken()
+				if tok.Type != tt.expectedType {
+					t.Fatalf("token[%d] type: expected=%q, got=%q (literal=%q)", i, tt.expectedType, tok.Type, tok.Literal)
+				}
+				if tok.Literal != tt.expectedLiteral {
+					t.Fatalf("token[%d] literal: expected=%q, got=%q", i, tt.expectedLiteral, tok.Literal)
+				}
+			}
+		})
+	}
+}
