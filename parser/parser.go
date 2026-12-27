@@ -591,6 +591,11 @@ func (p *Parser) parseType() Command {
 		p.nextToken()
 		cmd.Args += p.cur.Literal
 
+		// An unknown command on the next line also lexes as a string.
+		if p.peek.Line != p.cur.Line {
+			break
+		}
+
 		// If the next token is a string, add a space between them.
 		// Since tokens must be separated by a whitespace, this is most likely
 		// what the user intended.

@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"charm.land/vhs/v2/parser"
 	"github.com/charmbracelet/vhs/lexer"
-	"github.com/charmbracelet/vhs/parser"
 	"github.com/charmbracelet/vhs/token"
 )
 

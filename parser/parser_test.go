@@ -87,6 +87,19 @@ Wait@100ms /foobar/`
 	}
 }
 
+func TestTypeStopsBeforeInvalidCommandOnNextLine(t *testing.T) {
+	for _, newline := range []string{"\n", "\r\n"} {
+		p := New(lexer.New(`Type@50ms "echo" hello` + newline + "Enter1" + newline + "Sleep 1"))
+		cmds := p.Parse()
+		if len(p.errors) != 1 || p.errors[0].Token.Line != 2 || p.errors[0].Msg != "Invalid command: Enter1" {
+			t.Fatalf("newline %q: expected an invalid command on line 2, got %v", newline, p.errors)
+		}
+		if len(cmds) != 3 || cmds[0].Args != "echo hello" || cmds[2].Type != token.SLEEP {
+			t.Errorf("newline %q: unexpected commands: %#v", newline, cmds)
+		}
+	}
+}
+
 func TestParserErrors(t *testing.T) {
 	input := `
 Type Enter

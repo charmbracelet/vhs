@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/vhs/v2/parser"
 	"github.com/atotto/clipboard"
 	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/vhs/parser"
 	"github.com/charmbracelet/vhs/token"
 )
 
