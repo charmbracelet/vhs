@@ -1,9 +1,11 @@
 package main
 
 import (
+	"os"
 	"reflect"
 	"testing"
 
+	"github.com/charmbracelet/vhs/lexer"
 	"github.com/charmbracelet/vhs/parser"
 	"github.com/charmbracelet/vhs/token"
 )
@@ -17,6 +19,35 @@ func TestCommand(t *testing.T) {
 	const numberOfCommandFuncs = 31
 	if len(CommandFuncs) != numberOfCommandFuncs {
 		t.Errorf("Expected %d commands, got %d", numberOfCommandFuncs, len(CommandFuncs))
+	}
+}
+
+func TestMultipleTextOutputs(t *testing.T) {
+	t.Chdir(t.TempDir())
+	v := New()
+	v.term = newTerminal(10, 1)
+	defer v.term.Close()
+	defer v.closeOutputs()
+
+	p := parser.New(lexer.New("Output 'out.ascii'\nOutput 'out.txt'\nOutput 'out.txt'\n"))
+	for _, cmd := range p.Parse() {
+		requireNoErr(t, Execute(cmd, &v))
+	}
+	if errs := p.Errors(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+
+	write(t, v.term, "a")
+	requireNoErr(t, v.SaveOutput())
+	write(t, v.term, "b")
+	requireNoErr(t, v.SaveOutput())
+	want := "a\n" + separator + "\nab\n" + separator + "\n"
+	for _, path := range []string{"out.ascii", "out.txt"} {
+		got, err := os.ReadFile(path)
+		requireNoErr(t, err)
+		if string(got) != want {
+			t.Errorf("%s: got %q, want %q", path, got, want)
+		}
 	}
 }
 

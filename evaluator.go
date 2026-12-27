@@ -43,6 +43,7 @@ func Evaluate(ctx context.Context, tape string, out io.Writer, opts ...Evaluator
 		return []error{err}
 	}
 	defer func() { _ = v.close() }()
+	defer v.closeOutputs()
 
 	var offset int
 	for i, cmd := range cmds {

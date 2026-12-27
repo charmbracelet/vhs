@@ -33,7 +33,7 @@ type VHS struct {
 	close          func() error
 	widthExplicit  bool
 	heightExplicit bool
-	outputFile     *os.File
+	outputFiles    []*os.File
 	// stopped is closed when the recording stops.
 	stopped chan struct{}
 }

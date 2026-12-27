@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ func Execute(c parser.Command, v *VHS) error {
 
 	// The terminal only has its size once it is set up, after the settings
 	// at the top of the tape: snapshots before that are of a blank terminal.
-	if v.recording && v.renderer != nil && v.Options.Test.Output != "" {
+	if v.recording && v.renderer != nil && len(v.Options.Test.Outputs) > 0 {
 		err := v.SaveOutput()
 		if err != nil {
 			return fmt.Errorf("failed to save output: %w", err)
@@ -298,13 +299,15 @@ func typeRune(v *VHS, r rune) {
 	v.term.SendText(string(r))
 }
 
-// ExecuteOutput applies the output on the vhs videos.
+// ExecuteOutput registers a video, frame directory, or text output.
 func ExecuteOutput(c parser.Command, v *VHS) error {
 	switch c.Options {
 	case ".mp4":
 		v.Options.Video.Output.MP4 = c.Args
 	case ".test", ".ascii", ".txt":
-		v.Options.Test.Output = c.Args
+		if !slices.Contains(v.Options.Test.Outputs, c.Args) {
+			v.Options.Test.Outputs = append(v.Options.Test.Outputs, c.Args)
+		}
 	case ".png":
 		v.Options.Video.Output.Frames = c.Args
 	case ".webm":
