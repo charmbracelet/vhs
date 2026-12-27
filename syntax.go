@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/charmbracelet/vhs/parser"
+	"charm.land/vhs/v2/parser"
 	"github.com/charmbracelet/vhs/token"
 	"github.com/mattn/go-runewidth"
 )

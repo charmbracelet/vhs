@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/charmbracelet/vhs/parser"
+	"charm.land/vhs/v2/parser"
 	"github.com/charmbracelet/vhs/token"
 )
 
