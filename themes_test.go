@@ -111,3 +111,13 @@ func TestThemeDefaultsLikeXterm(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkFindTheme(b *testing.B) {
+	for _, name := range []string{"Catppuccin Latte", "Catppuccin Ltte"} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				_, _ = findTheme(name)
+			}
+		})
+	}
+}

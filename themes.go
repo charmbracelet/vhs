@@ -177,57 +177,50 @@ func (e ThemeNotFoundError) Error() string {
 
 // sortedThemeNames returns the names of the themes, sorted.
 func sortedThemeNames() ([]string, error) {
-	var keys []string
-	for _, bts := range [][]byte{themesBts} {
-		themes, err := parseThemes(bts)
-		if err != nil {
-			return nil, err
-		}
-
-		for _, theme := range themes {
-			keys = append(keys, theme.Name)
-		}
+	themes, err := parseThemes(themesBts)
+	if err != nil {
+		return nil, err
 	}
+	keys := make([]string, len(themes))
+	for i, theme := range themes {
+		keys[i] = theme.Name
+	}
+	sortThemeNames(keys)
+	return keys, nil
+}
+
+func sortThemeNames(keys []string) {
 	sort.Slice(keys, func(i, j int) bool {
 		return strings.ToLower(keys[i]) < strings.ToLower(keys[j])
 	})
-	return keys, nil
 }
 
 const distance = 2
 
 // findTheme return the given theme, if it exists.
 func findTheme(name string) (Theme, error) {
-	for _, bts := range [][]byte{themesBts} {
-		themes, err := parseThemes(bts)
-		if err != nil {
-			return DefaultTheme, err
-		}
-
-		for _, theme := range themes {
-			if theme.Name == name {
-				return theme, nil
-			}
-		}
-	}
-
-	// not found, lets find similar themes!
-	keys, err := sortedThemeNames()
+	themes, err := parseThemes(themesBts)
 	if err != nil {
 		return DefaultTheme, err
+	}
+	for _, theme := range themes {
+		if theme.Name == name {
+			return theme, nil
+		}
 	}
 
 	suggestions := []string{}
 	lname := strings.ToLower(name)
-	for _, theme := range keys {
-		ltheme := strings.ToLower(theme)
+	for _, theme := range themes {
+		ltheme := strings.ToLower(theme.Name)
 		levenshteinDistance := levenshtein.ComputeDistance(lname, ltheme)
 		suggestByLevenshtein := levenshteinDistance <= distance
 		suggestByPrefix := strings.HasPrefix(lname, ltheme)
 		if suggestByLevenshtein || suggestByPrefix {
-			suggestions = append(suggestions, theme)
+			suggestions = append(suggestions, theme.Name)
 		}
 	}
+	sortThemeNames(suggestions)
 	return DefaultTheme, ThemeNotFoundError{name, suggestions}
 }
 
