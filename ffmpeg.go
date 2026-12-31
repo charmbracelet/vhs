@@ -111,8 +111,8 @@ func (fb *FilterComplexBuilder) WithWindowBar(barStream int) *FilterComplexBuild
 		_, _ = fmt.Fprintf(
 			fb.filterComplex,
 			`
-			[%d]loop=-1[loopbar];
-			[loopbar][%s]overlay=0:%d:format=auto[withbar]
+			[%d]loop=-1:size=1[loopbar];
+			[loopbar][%s]overlay=0:%d:shortest=1:format=auto[withbar]
 			`,
 			barStream,
 			fb.prevStageName,
@@ -132,8 +132,8 @@ func (fb *FilterComplexBuilder) WithBorderRadius(cornerMarkStream int) *FilterCo
 		_, _ = fmt.Fprintf(
 			fb.filterComplex,
 			`
-			[%d]loop=-1[loopmask];
-			[%s][loopmask]alphamerge[rounded]
+			[%d]loop=-1:size=1[loopmask];
+			[%s][loopmask]alphamerge=shortest=1[rounded]
 			`,
 			cornerMarkStream,
 			fb.prevStageName,

@@ -25,3 +25,29 @@ func TestVideoEvenSize(t *testing.T) {
 		}
 	}
 }
+
+func TestLoopFilterSizeAndShortest(t *testing.T) {
+	opts := DefaultVideoOptions()
+	opts.Style = DefaultStyleOptions()
+	opts.Style.WindowBar = "Colorful"
+	opts.Style.WindowBarSize = 30
+	opts.Style.BorderRadius = 10
+
+	args := strings.Join(buildFFopts(opts, "out.gif"), " ")
+
+	if strings.Contains(args, "loop=-1[") {
+		t.Errorf("expected loop filter to set size=1, got args: %s", args)
+	}
+	if !strings.Contains(args, "loop=-1:size=1[loopbar]") {
+		t.Errorf("expected window bar loop filter to specify size=1, got args: %s", args)
+	}
+	if !strings.Contains(args, "overlay=0:30:shortest=1:format=auto[withbar]") {
+		t.Errorf("expected window bar overlay to specify shortest=1, got args: %s", args)
+	}
+	if !strings.Contains(args, "loop=-1:size=1[loopmask]") {
+		t.Errorf("expected border radius mask loop filter to specify size=1, got args: %s", args)
+	}
+	if !strings.Contains(args, "alphamerge=shortest=1[rounded]") {
+		t.Errorf("expected border radius alphamerge to specify shortest=1, got args: %s", args)
+	}
+}
