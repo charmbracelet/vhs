@@ -1,5 +1,7 @@
 charm.land/cvt v1.0.1 h1:5XCAASh9/eueKFGvmNNPSYE6BdyL4tprCxj32rF/cgk=
 charm.land/cvt v1.0.1/go.mod h1:VmWCH9cBBYB2XNYAKJfM/7Q5zwQd9hQGt8JbURfWTJs=
+charm.land/cvt v1.0.2-0.20261217112832-40baa3907c27 h1:dIkMR+ac6BcyPDcKp1hbFDmlxHWOw//cvAssTz+Jtdw=
+charm.land/cvt v1.0.2-0.20261217112832-40baa3907c27/go.mod h1:/fZYFMDxvQy1W80QcNdccJjExqiC3XnvUZLPPnmurZs=
 github.com/agnivade/levenshtein v1.2.1 h1:EHBY3UOn1gwdy/VbFwgo4cxecRznFk7fKWN1KOX7eoM=
 github.com/agnivade/levenshtein v1.2.1/go.mod h1:QVVI16kDrtSuwcpd0p1+xMC6Z/VfhtCyDIjcwga4/DU=
 github.com/alecthomas/assert/v2 v2.11.0 h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8vS6K3D0=
@@ -38,6 +40,8 @@ github.com/charmbracelet/ssh v0.0.0-20250128164007-98fd5ae11894 h1:Ffon9TbltLGBs
 github.com/charmbracelet/ssh v0.0.0-20250128164007-98fd5ae11894/go.mod h1:hg+I6gvlMl16nS9ZzQNgBIrrCasGwEw0QiLsDcP01Ko=
 github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4 h1:+qSOCXQdH9dkIYGlh21aTN5ee1+KCZAWtrRNTwyLTjI=
 github.com/charmbracelet/ultraviolet v0.0.0-20261125122737-8ed499892fb4/go.mod h1:aJDVk+WOVM1K04rdc/71PMPoUGfjxjhvXfP3Pjz1Zio=
+github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1 h1:Z9ApCiNzFXqSzJWAdwXOrss2LNM00b6X+I7yx+7QAdk=
+github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1/go.mod h1:aJDVk+WOVM1K04rdc/71PMPoUGfjxjhvXfP3Pjz1Zio=
 github.com/charmbracelet/vhs v0.12.1 h1:pgXHWVGAx3pjBPaZMVvcyoCBPsYSQoGODWPrsZ5LIEg=
 github.com/charmbracelet/vhs v0.12.1/go.mod h1:ol7w6PmDFhiherZa+pLQICGGTJexcyOsDJoUBgqypLY=
 github.com/charmbracelet/wish v1.4.7 h1:O+jdLac3s6GaqkOHHSwezejNK04vl6VjO1A+hl8J8Yc=
