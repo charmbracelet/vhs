@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/charmbracelet/vhs/lexer"
-	"github.com/charmbracelet/vhs/parser"
-	"github.com/charmbracelet/vhs/token"
+	"charm.land/vhs/v2/lexer"
+	"charm.land/vhs/v2/parser"
+	"charm.land/vhs/v2/token"
 )
 
 // EvaluatorOption is a function that can be used to modify the VHS instance.
