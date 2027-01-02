@@ -184,6 +184,78 @@ func TestFrameColors(t *testing.T) {
 	}
 }
 
+// Erasing the whole screen with CSI 2 J fills the erased cells with the
+// background that was active when the screen was erased, like xterm and
+// v0.12.1 do; only text written after the reset keeps the default background.
+func TestFrameEraseDisplayKeepsBackground(t *testing.T) {
+	palette := DefaultTheme.palette()
+
+	// A full-screen program sets a blue background, clears the screen,
+	// resets the style and prints text.
+	term, r := newScreen(t, 10, 3)
+	write(t, term, "\x1b[44m\x1b[2J\x1b[0mdone")
+
+	snap := term.Snapshot()
+	for y := range 3 {
+		for x := range 10 {
+			c := snap.CellAt(x, y)
+			if c == nil {
+				t.Fatalf("cell %d,%d: missing", x, y)
+			}
+			if x < 4 && y == 0 {
+				if want := string("done"[x]); c.Content != want {
+					t.Errorf("text cell %d,%d: expected %q, got %q", x, y, want, c.Content)
+				}
+				if c.Style.Bg != nil {
+					t.Errorf("text cell %d,%d: expected the default background, got %v", x, y, c.Style.Bg)
+				}
+				continue
+			}
+			if c.Content != " " || c.Style.Bg == nil {
+				t.Errorf("cell %d,%d: expected a blank cell with the background active at the erase, got %q with background %v", x, y, c.Content, c.Style.Bg)
+			}
+		}
+	}
+
+	text, _ := render(t, term, r, time.Now())
+	for y := range 3 {
+		for x := range 10 {
+			if x < 4 && y == 0 {
+				continue // the text's glyphs mix their color into the cell
+			}
+			if got, want := cellCenter(text, r, x, y), toRGBA(palette[4]); got != want {
+				t.Errorf("cell %d,%d: expected the blue background %v, got %v", x, y, want, got)
+			}
+		}
+	}
+
+	// A 24-bit background set with SGR is kept too.
+	term, r = newScreen(t, 4, 2)
+	write(t, term, "\x1b[48;2;1;2;3m\x1b[2J\x1b[0m")
+	text, _ = render(t, term, r, time.Now())
+	want := color.RGBA{1, 2, 3, 0xff}
+	for y := range 2 {
+		for x := range 4 {
+			if got := cellCenter(text, r, x, y); got != want {
+				t.Errorf("cell %d,%d: expected the 24-bit background %v, got %v", x, y, want, got)
+			}
+		}
+	}
+
+	// Erasing with the default background leaves the default background.
+	term, r = newScreen(t, 4, 2)
+	write(t, term, "\x1b[44m\x1b[0m\x1b[2J")
+	text, _ = render(t, term, r, time.Now())
+	_, bg, _, _ := DefaultTheme.colors()
+	for y := range 2 {
+		for x := range 4 {
+			if got, want := cellCenter(text, r, x, y), toRGBA(bg); got != want {
+				t.Errorf("cell %d,%d: expected the default background %v, got %v", x, y, want, got)
+			}
+		}
+	}
+}
+
 func TestFrameCombiningMarks(t *testing.T) {
 	term, r := newScreen(t, 6, 1)
 	// 0: e and a combining acute, 2: precomposed é, 4: q and a combining
