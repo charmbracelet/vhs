@@ -92,7 +92,9 @@ func Evaluate(ctx context.Context, tape string, out io.Writer, opts ...Evaluator
 	// any unwanted frames.
 	if cmds[offset].Type == token.HIDE {
 		for i, cmd := range cmds[offset:] {
-			if cmd.Type == token.SHOW {
+			// Even a hidden screenshot needs the recorder to draw its frame
+			// before the next command changes the terminal.
+			if cmd.Type == token.SHOW || cmd.Type == token.SCREENSHOT {
 				offset += i
 				break
 			}
