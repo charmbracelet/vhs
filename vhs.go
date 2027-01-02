@@ -401,16 +401,12 @@ func (vhs *VHS) ApplyLoopOffset() error {
 		return nil
 	}
 
-	// Move all frames in [offsetStart, offsetEnd] to end of frame sequence
+	// Move all frames in [offsetStart, offsetEnd] to end of frame sequence.
 	offsetStart := vhs.Options.Video.StartingFrame
-	offsetEnd := loopOffsetFrames
+	offsetEnd := offsetStart + loopOffsetFrames - 1
 
-	// New starting frame will be the next frame after offsetEnd
-	vhs.Options.Video.StartingFrame = offsetEnd + 1
-
-	// Rename all text and cursor frame files in the range concurrently
-	errCh := make(chan error)
-	doneCh := make(chan bool)
+	// Rename all text and cursor frame files in the range concurrently.
+	errCh := make(chan error, double(offsetEnd-offsetStart+1))
 	var wg sync.WaitGroup
 
 	for counter := offsetStart; counter <= offsetEnd; counter++ {
@@ -439,18 +435,24 @@ func (vhs *VHS) ApplyLoopOffset() error {
 		}(counter)
 	}
 
-	go func() {
-		wg.Wait()
-		close(doneCh)
-	}()
-
-	select {
-	case <-doneCh:
-		return nil
-	case err := <-errCh:
-		// Bail out in case of an error while renaming
+	wg.Wait()
+	close(errCh)
+	if err := <-errCh; err != nil {
 		return err
 	}
+
+	// New starting frame will be the next frame after offsetEnd.
+	vhs.Options.Video.StartingFrame = offsetEnd + 1
+
+	// Update screenshots whose frames were moved to the end of the sequence.
+	for path, shot := range vhs.Options.Screenshot.screenshots {
+		if !shot.hidden && shot.frame >= offsetStart && shot.frame <= offsetEnd {
+			shot.frame += vhs.totalFrames
+			vhs.Options.Screenshot.screenshots[path] = shot
+		}
+	}
+
+	return nil
 }
 
 // encodedLayer is a layer of a frame encoded to PNG, shared by the frames in
